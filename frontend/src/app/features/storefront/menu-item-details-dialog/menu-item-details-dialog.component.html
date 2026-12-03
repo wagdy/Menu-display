@@ -1,0 +1,123 @@
+<div class="addon-modal">
+  <div class="sheet-handle" aria-hidden="true"></div>
+
+  <header class="modal-header">
+    <div class="modal-header-info">
+      <h2>{{ data.menuItem | localName: languageService.language() }}</h2>
+      <span class="base-price" [class.is-note]="isPricedOnRequest">
+        @if (hasVariants && displayVariant) {
+          {{ data.menuItem | priceDisplay: displayVariant }}
+        } @else {
+          {{ data.menuItem | priceDisplay }}
+        }
+        @if (offer(); as o) {
+          <del class="was-price">L.E {{ o.was.toFixed(2) }}</del>
+          @if (o.percent) {
+            <span class="offer-badge">-{{ o.percent }}%</span>
+          }
+        }
+      </span>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      class="modal-close"
+      (click)="close()"
+      [attr.aria-label]="'close' | uiLabel: languageService.language()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (data.menuItem.imageUrl) {
+      <img
+        class="item-image"
+        [src]="data.menuItem.imageUrl"
+        [alt]="data.menuItem | localName: languageService.language()"
+      />
+    }
+
+    @if (!data.menuItem.isAvailable) {
+      <div class="variants-soldout" role="status">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>{{ 'outOfStock' | uiLabel: languageService.language() }}</span>
+      </div>
+    } @else if (allVariantsSoldOut) {
+      <div class="variants-soldout" role="status">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>{{ 'allSizesSoldOut' | uiLabel: languageService.language() }}</span>
+      </div>
+    }
+
+    @if (data.menuItem.description) {
+      <p class="description">{{ data.menuItem.description }}</p>
+    }
+
+    @if (isPricedOnRequest) {
+      <div class="price-on-request" role="status">
+        <mat-icon aria-hidden="true">scale</mat-icon>
+        <span>
+          {{ data.menuItem | priceDisplay }} — {{ 'priceOnRequestHint' | uiLabel: languageService.language() }}
+        </span>
+      </div>
+    }
+
+    @if (hasVariants) {
+      <div class="addons-section">
+        <h3 class="section-title">
+          {{ 'sizesAndPrices' | uiLabel: languageService.language() }}
+        </h3>
+
+        <ul class="option-list">
+          @for (variant of variants; track variant.id) {
+            <li class="option-row" [class.sold-out]="!variant.isAvailable">
+              <span class="option-name">
+                {{ variant | localName: languageService.language() }}
+                @if (!variant.isAvailable) {
+                  <span class="sold-out-pill">{{ 'outOfStock' | uiLabel: languageService.language() }}</span>
+                }
+              </span>
+              <span class="option-price">L.E {{ variant.price.toFixed(2) }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (data.menuItem.addOns.length > 0) {
+      <div class="addons-section">
+        <h3 class="section-title">
+          {{ 'addonsAndModifiers' | uiLabel: languageService.language() }}
+        </h3>
+
+        @if (priceFromAddOns) {
+          <p class="addons-pricing-hint">
+            {{ data.menuItem.priceNote?.trim() || ('pricedByAddonsHint' | uiLabel: languageService.language()) }}
+          </p>
+        }
+
+        <ul class="option-list">
+          @for (addOn of data.menuItem.addOns; track addOn.id) {
+            <li class="option-row">
+              <span class="option-name">{{ addOn | localName: languageService.language() }}</span>
+              <span class="option-price">
+                {{
+                  addOn.price > 0
+                    ? '+L.E ' + addOn.price.toFixed(2)
+                    : ('free' | uiLabel: languageService.language())
+                }}
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </div>
+
+  <footer class="modal-footer">
+    <button type="button" class="close-btn" (click)="close()">
+      {{ 'close' | uiLabel: languageService.language() }}
+    </button>
+  </footer>
+</div>

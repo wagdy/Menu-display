@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Build & Angular cache outputs
+dist/
+out-tsc/
+.angular/
+
+# Environment & local secrets
+.env
+.env.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+
+# Temporary local proxy artifacts
+proxy.conf.json
+environment.proxy.ts

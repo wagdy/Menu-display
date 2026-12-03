@@ -1,0 +1,306 @@
+$tier-bronze-start: #c68a56;
+$tier-bronze-end: #4a2f1c;
+$tier-silver-start: #d4d4d8;
+$tier-silver-end: #5b5b63;
+$tier-gold-start: #f3cf6b;
+$tier-gold-end: #7a5a12;
+$tier-vip-start: #4a3d36;
+$tier-vip-end: #08060a;
+$tier-vip-accent: #e8c766;
+$tier-default-start: #6d7ce8;
+$tier-default-end: #3f2fae;
+
+.loading-state {
+  display: flex;
+  justify-content: center;
+  padding: 48px;
+}
+
+.error-text {
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.rewards {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 4px 2px 18px;
+}
+
+.ambient-glow {
+  position: absolute;
+  inset: -40px -24px auto -24px;
+  height: 300px;
+  z-index: -1;
+  background: radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--app-primary-color, #3f51b5) 20%, transparent), transparent 60%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.loyalty-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 24px;
+  color: #fff;
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transform: perspective(1000px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+  will-change: transform;
+  animation: cardEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+  &.tier-bronze {
+    background: linear-gradient(135deg, $tier-bronze-start, $tier-bronze-end);
+  }
+
+  &.tier-silver {
+    background: linear-gradient(135deg, $tier-silver-start, $tier-silver-end);
+  }
+
+  &.tier-gold {
+    background: linear-gradient(135deg, $tier-gold-start, $tier-gold-end);
+  }
+
+  &.tier-vip {
+    background: linear-gradient(135deg, $tier-vip-start, $tier-vip-end);
+
+    .tier-badge,
+    .card-points {
+      color: $tier-vip-accent;
+    }
+  }
+
+  &.tier-default {
+    background: linear-gradient(135deg, $tier-default-start, $tier-default-end);
+  }
+}
+
+.card-sheen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    circle at var(--tilt-px, 50%) var(--tilt-py, 50%),
+    rgba(255, 255, 255, 0.35),
+    transparent 55%
+  );
+
+  .loyalty-card:hover & {
+    opacity: 1;
+  }
+}
+
+.card-glow {
+  position: absolute;
+  right: -40px;
+  top: -40px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.card-top,
+.card-bottom {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.card-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contactless-icon {
+  transform: rotate(90deg);
+  opacity: 0.75;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.card-bottom {
+  margin-top: 22px;
+  align-items: flex-end;
+}
+
+.card-label {
+  margin: 0;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.card-name {
+  margin: 6px 0 0;
+  font-size: 1.12rem;
+  font-weight: 600;
+}
+
+.card-points {
+  margin: 4px 0 0;
+  font-size: 2.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: pointsPop 0.5s 0.15s cubic-bezier(0.22, 1.6, 0.36, 1) backwards;
+}
+
+.card-value {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  font-variant-numeric: tabular-nums;
+}
+
+.tier-badge {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.card-qr {
+  background: #fff;
+  border-radius: 10px;
+  padding: 6px;
+  line-height: 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+}
+
+.card-referral {
+  position: relative;
+  margin: 18px 0 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.scan-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: -6px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--app-primary-color, #3f51b5) 8%, transparent);
+  color: rgba(0, 0, 0, 0.72);
+  font-size: 0.82rem;
+  line-height: 1.4;
+
+  mat-icon {
+    flex: 0 0 auto;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--app-primary-color, #3f51b5);
+  }
+}
+
+.tier-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tier-progress-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.tier-progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--app-primary-color, #3f51b5), var(--app-accent-color, #ff4081));
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tier-progress-text {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(0, 0, 0, 0.6);
+
+  &.max-tier {
+    text-align: center;
+  }
+}
+
+.wallet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wallet-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  color: #fff;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  &.apple {
+    background: #000;
+  }
+
+  &.google {
+    background: #4285f4;
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pointsPop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loyalty-card,
+  .card-points {
+    animation: none !important;
+    transition: none !important;
+  }
+}

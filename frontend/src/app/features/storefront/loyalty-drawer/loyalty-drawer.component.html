@@ -1,0 +1,370 @@
+<div class="loyalty-drawer">
+  <div class="sheet-handle" aria-hidden="true"></div>
+
+  <header class="drawer-header">
+    <div class="drawer-heading">
+      <mat-icon class="drawer-icon" aria-hidden="true">card_membership</mat-icon>
+      <h2>{{ 'loyaltyCard' | uiLabel: languageService.language() }}</h2>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      class="drawer-close"
+      (click)="drawer().close()"
+      [attr.aria-label]="'close' | uiLabel: languageService.language()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  <div class="drawer-body">
+    @if (authService.isAuthenticated()) {
+      <app-loyalty-rewards></app-loyalty-rewards>
+
+      <div class="account-footer">
+        <button type="button" class="signout-btn" (click)="signOut()">
+          <mat-icon>logout</mat-icon>
+          <span>{{ 'signOutSwitch' | uiLabel: languageService.language() }}</span>
+        </button>
+      </div>
+    } @else {
+      @if (authMode() !== 'forgot') {
+        <div class="mode-switch" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="mode-tab"
+            [class.active]="authMode() === 'login'"
+            [attr.aria-selected]="authMode() === 'login'"
+            (click)="setMode('login')"
+          >
+            {{ 'signIn' | uiLabel: languageService.language() }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mode-tab"
+            [class.active]="authMode() === 'register'"
+            [attr.aria-selected]="authMode() === 'register'"
+            (click)="setMode('register')"
+          >
+            {{ 'register' | uiLabel: languageService.language() }}
+          </button>
+        </div>
+      }
+
+      @if (authMode() === 'login') {
+        <form [formGroup]="loginForm" (ngSubmit)="submitLogin()" class="loyalty-form">
+          <p class="form-subtitle">{{ 'signInSubtitle' | uiLabel: languageService.language() }}</p>
+
+          <label class="field-label" for="loyalty-identifier">{{ 'phoneOrEmail' | uiLabel: languageService.language() }}</label>
+          <label
+            class="field-shell"
+            [class.is-invalid]="loginForm.controls.identifier.touched && loginForm.controls.identifier.invalid"
+          >
+            <mat-icon class="field-icon" aria-hidden="true">call</mat-icon>
+            <input
+              id="loyalty-identifier"
+              class="field-input"
+              formControlName="identifier"
+              autocomplete="username"
+              placeholder="01xxxxxxxxx"
+            />
+          </label>
+          @if (loginForm.controls.identifier.touched && loginForm.controls.identifier.invalid) {
+            <div class="field-alert" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>
+                {{
+                  languageService.isArabic()
+                    ? 'يرجى إدخال رقم الهاتف أو البريد الإلكتروني.'
+                    : 'Please enter your phone number or email.'
+                }}
+              </span>
+            </div>
+          }
+
+          <label class="field-label" for="loyalty-password">{{ 'password' | uiLabel: languageService.language() }}</label>
+          <label
+            class="field-shell"
+            [class.is-invalid]="loginForm.controls.password.touched && loginForm.controls.password.invalid"
+          >
+            <mat-icon class="field-icon" aria-hidden="true">lock_outline</mat-icon>
+            <input
+              id="loyalty-password"
+              type="password"
+              class="field-input"
+              formControlName="password"
+              autocomplete="current-password"
+              [placeholder]="languageService.isArabic() ? 'كلمة المرور' : 'Your password'"
+            />
+          </label>
+          @if (loginForm.controls.password.touched && loginForm.controls.password.invalid) {
+            <div class="field-alert" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>{{ languageService.isArabic() ? 'يرجى إدخال كلمة المرور.' : 'Please enter your password.' }}</span>
+            </div>
+          }
+
+          <div class="form-options">
+            <mat-checkbox formControlName="rememberMe">
+              {{ 'rememberMe' | uiLabel: languageService.language() }}
+            </mat-checkbox>
+            <button type="button" class="link-btn" (click)="setMode('forgot')">
+              {{ 'forgotPassword' | uiLabel: languageService.language() }}
+            </button>
+          </div>
+
+          @if (loginError()) {
+            <div class="field-alert standalone" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>{{ loginError() }}</span>
+            </div>
+          }
+
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            class="submit-btn"
+            [disabled]="loginLoading() || loginForm.invalid"
+          >
+            @if (loginLoading()) {
+              <mat-spinner diameter="20"></mat-spinner>
+            } @else {
+              {{ 'signIn' | uiLabel: languageService.language() }}
+            }
+          </button>
+        </form>
+      } @else if (authMode() === 'register') {
+        <form [formGroup]="registerForm" (ngSubmit)="submitRegister()" class="loyalty-form">
+          <p class="form-subtitle">{{ 'registerSubtitle' | uiLabel: languageService.language() }}</p>
+
+          <label class="field-label" for="reg-fullname">{{ 'fullName' | uiLabel: languageService.language() }}</label>
+          <label
+            class="field-shell"
+            [class.is-invalid]="registerForm.controls.fullName.touched && registerForm.controls.fullName.invalid"
+          >
+            <mat-icon class="field-icon" aria-hidden="true">person_outline</mat-icon>
+            <input
+              id="reg-fullname"
+              class="field-input"
+              formControlName="fullName"
+              autocomplete="name"
+              [placeholder]="languageService.isArabic() ? 'الاسم بالكامل' : 'Your full name'"
+            />
+          </label>
+          @if (registerForm.controls.fullName.touched && registerForm.controls.fullName.invalid) {
+            <div class="field-alert" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>
+                @if (registerForm.controls.fullName.hasError('required')) {
+                  {{ languageService.isArabic() ? 'يرجى إدخال الاسم بالكامل.' : 'Please enter your full name.' }}
+                } @else {
+                  {{
+                    languageService.isArabic()
+                      ? 'أحرف ومسافات فقط (عربي أو إنجليزي).'
+                      : 'Letters and spaces only — Arabic or English.'
+                  }}
+                }
+              </span>
+            </div>
+          }
+
+          <label class="field-label" for="reg-phone">{{ 'phoneNumber' | uiLabel: languageService.language() }}</label>
+          <label
+            class="field-shell"
+            [class.is-invalid]="registerForm.controls.phoneNumber.touched && registerForm.controls.phoneNumber.invalid"
+          >
+            <mat-icon class="field-icon" aria-hidden="true">call</mat-icon>
+            <input
+              id="reg-phone"
+              class="field-input"
+              formControlName="phoneNumber"
+              inputmode="numeric"
+              autocomplete="tel"
+              maxlength="11"
+              placeholder="01xxxxxxxxx"
+              (input)="onRegisterPhoneInput($event)"
+            />
+          </label>
+          @if (registerForm.controls.phoneNumber.touched && registerForm.controls.phoneNumber.invalid) {
+            <div class="field-alert" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>
+                {{
+                  languageService.isArabic()
+                    ? 'أدخل رقم موبايل مصري صحيح (11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015).'
+                    : 'Enter a valid 11-digit Egyptian mobile starting with 010, 011, 012, or 015.'
+                }}
+              </span>
+            </div>
+          }
+
+          <label class="field-label" for="reg-password">{{ 'password' | uiLabel: languageService.language() }}</label>
+          <label
+            class="field-shell"
+            [class.is-invalid]="registerForm.controls.password.touched && registerForm.controls.password.invalid"
+          >
+            <mat-icon class="field-icon" aria-hidden="true">lock_outline</mat-icon>
+            <input
+              id="reg-password"
+              type="password"
+              class="field-input"
+              formControlName="password"
+              autocomplete="new-password"
+              [placeholder]="languageService.isArabic() ? '8 أحرف على الأقل' : 'At least 8 characters'"
+            />
+          </label>
+          @if (registerForm.controls.password.touched && registerForm.controls.password.invalid) {
+            <div class="field-alert" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>
+                {{
+                  languageService.isArabic()
+                    ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.'
+                    : 'Password must be at least 8 characters.'
+                }}
+              </span>
+            </div>
+          }
+
+          @if (registerError()) {
+            <div class="field-alert standalone" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <span>{{ registerError() }}</span>
+            </div>
+          }
+
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            class="submit-btn"
+            [disabled]="registerLoading() || registerForm.invalid"
+          >
+            @if (registerLoading()) {
+              <mat-spinner diameter="20"></mat-spinner>
+            } @else {
+              {{ 'createAccount' | uiLabel: languageService.language() }}
+            }
+          </button>
+        </form>
+      } @else {
+        <div class="loyalty-form">
+          <button type="button" class="back-link" (click)="setMode('login')">
+            <mat-icon>arrow_back</mat-icon>
+            <span>{{ 'backToSignIn' | uiLabel: languageService.language() }}</span>
+          </button>
+
+          @if (forgotStep() === 1) {
+            <form [formGroup]="forgotRequestForm" (ngSubmit)="submitForgotRequest()">
+              <p class="form-subtitle">
+                {{
+                  languageService.isArabic()
+                    ? 'أدخل رقم موبايلك لإرسال كود التحقق عبر واتساب.'
+                    : 'Enter your phone number to receive a reset code via WhatsApp.'
+                }}
+              </p>
+
+              <label class="field-label" for="forgot-phone">{{ 'phoneNumber' | uiLabel: languageService.language() }}</label>
+              <label
+                class="field-shell"
+                [class.is-invalid]="forgotRequestForm.controls.phone.touched && forgotRequestForm.controls.phone.invalid"
+              >
+                <mat-icon class="field-icon" aria-hidden="true">call</mat-icon>
+                <input
+                  id="forgot-phone"
+                  class="field-input"
+                  formControlName="phone"
+                  inputmode="numeric"
+                  maxlength="11"
+                  placeholder="01xxxxxxxxx"
+                  (input)="onForgotPhoneInput($event)"
+                />
+              </label>
+
+              @if (forgotError()) {
+                <div class="field-alert standalone" role="alert">
+                  <mat-icon aria-hidden="true">warning</mat-icon>
+                  <span>{{ forgotError() }}</span>
+                </div>
+              }
+
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="submit-btn"
+                [disabled]="forgotLoading() || forgotRequestForm.invalid"
+              >
+                @if (forgotLoading()) {
+                  <mat-spinner diameter="20"></mat-spinner>
+                } @else {
+                  {{ 'sendResetCode' | uiLabel: languageService.language() }}
+                }
+              </button>
+            </form>
+          } @else {
+            <form [formGroup]="forgotResetForm" (ngSubmit)="submitForgotReset()">
+              <p class="form-subtitle">
+                {{
+                  languageService.isArabic()
+                    ? 'أدخل الكود المرسل على واتساب وكلمة المرور الجديدة.'
+                    : 'Enter the 6-digit WhatsApp code and choose a new password.'
+                }}
+              </p>
+
+              <label class="field-label" for="forgot-otp">{{ 'resetCodeLabel' | uiLabel: languageService.language() }}</label>
+              <label class="field-shell">
+                <mat-icon class="field-icon" aria-hidden="true">pin</mat-icon>
+                <input
+                  id="forgot-otp"
+                  class="field-input"
+                  formControlName="otp"
+                  inputmode="numeric"
+                  maxlength="6"
+                  placeholder="000000"
+                />
+              </label>
+
+              <label class="field-label" for="forgot-newpw">{{ 'newPassword' | uiLabel: languageService.language() }}</label>
+              <label class="field-shell">
+                <mat-icon class="field-icon" aria-hidden="true">lock_reset</mat-icon>
+                <input
+                  id="forgot-newpw"
+                  type="password"
+                  class="field-input"
+                  formControlName="newPassword"
+                  autocomplete="new-password"
+                  [placeholder]="languageService.isArabic() ? '8 أحرف على الأقل' : 'At least 8 characters'"
+                />
+              </label>
+
+              @if (forgotError()) {
+                <div class="field-alert standalone" role="alert">
+                  <mat-icon aria-hidden="true">warning</mat-icon>
+                  <span>{{ forgotError() }}</span>
+                </div>
+              }
+
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="submit-btn"
+                [disabled]="forgotLoading() || forgotResetForm.invalid"
+              >
+                @if (forgotLoading()) {
+                  <mat-spinner diameter="20"></mat-spinner>
+                } @else {
+                  {{ 'resetPasswordBtn' | uiLabel: languageService.language() }}
+                }
+              </button>
+            </form>
+          }
+        </div>
+      }
+    }
+  </div>
+</div>

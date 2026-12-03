@@ -1,0 +1,205 @@
+/* You can add global styles to this file, and also import other style files */
+
+:root {
+  --app-primary-color: #3f51b5;
+  --app-accent-color: #ff4081;
+  --app-header-color: #3f51b5;
+  --app-body-color: #fafafa;
+  --app-icon-color: #ffffff;
+  --app-body-image: none;
+
+  // TEMP: app-footer is commented out in app.component.html. Its ResizeObserver
+  // normally sets this at runtime; with the footer gone, it would otherwise fall back
+  // to var(--footer-height, 160px)'s default and leave a 160px blank gap at the bottom
+  // of every page (.page-content's padding-bottom) and strand the category FAB button
+  // floating 180px above the bottom edge. Remove this line when the footer comes back.
+  --footer-height: 0px;
+}
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+  background-color: var(--app-body-color);
+  background-image: var(--app-body-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: rgba(0, 0, 0, 0.87);
+  color-scheme: light;
+}
+
+/*
+ * The app ships with Angular Material's static prebuilt indigo-pink theme
+ * (baked-in hex values, no CSS custom properties). To let the admin recolor
+ * the visible chrome at runtime without rebuilding Sass, the most-visible
+ * Material surfaces are repainted here from --app-primary-color/--app-accent-color.
+ * The toolbar specifically uses --app-header-color instead, a separate control from
+ * --app-primary-color (which still drives buttons/chips/FABs below).
+ * Deep internals (e.g. the slide-toggle thumb) intentionally keep the
+ * default theme accent — this covers what actually reads as "the layout color".
+ */
+.mat-toolbar.mat-primary {
+  background-color: var(--app-header-color) !important;
+  color: #fff !important;
+}
+
+// The customer-facing header specifically (not the admin/captain toolbars that also
+// match .mat-toolbar.mat-primary above) gets a subtle frosted-glass treatment: mostly
+// the admin's own configured color (92% opacity) with a hint of blur, rather than a
+// heavily transparent header that would fight the admin's color choice and
+// unpredictably affect text/icon contrast depending on what scrolls underneath. The
+// extra .app-header class gives this rule higher specificity than the shared one
+// above, which is what lets it win despite both using !important.
+.mat-toolbar.mat-primary.app-header {
+  background-color: color-mix(in srgb, var(--app-header-color) 92%, transparent) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+// Every icon in the storefront header (hamburger, logout, cart, admin, the auth/profile
+// icon, the restaurant fallback brand-mark) recolored independently of the toolbar's own
+// text color above - --app-icon-color, not #fff, is the source of truth for icons
+// specifically. Needs the extra .mat-icon class (three selectors total) to outrank
+// .mat-toolbar.mat-primary's own !important color by specificity, not just cascade order.
+.mat-toolbar.mat-primary .mat-icon {
+  color: var(--app-icon-color) !important;
+}
+
+// Material gives mat-sidenav-content `overflow: auto` unconditionally, even though
+// nothing in this app needs it to scroll internally - the window/document should stay
+// the one scroll context, exactly as before the header's category drawer was
+// introduced. Left as `overflow: auto`, a nested-scroll-container quirk silently no-ops
+// any `scrollIntoView({behavior:'smooth'})` call inside it (confirmed: 'instant' scrolls
+// the window fine, 'smooth' doesn't move anything) - this is what broke the storefront's
+// category-jump feature (FAB and drawer alike).
+.mat-sidenav-content {
+  overflow: visible !important;
+}
+
+// Same reasoning one level up: mat-sidenav-container also gets `overflow: hidden` from
+// Material by default (normally used to clip the drawer while it's translated
+// off-screen). Besides being unnecessary now that the child above is already visible,
+// a `hidden`/`auto` ancestor - even one that never actually scrolls itself - makes
+// `position: sticky` compute its stuck offset against that ancestor instead of the
+// window, which silently turns a sticky header into an ordinary one that scrolls away.
+// Verified the category drawer still opens, closes, and clips correctly with this set.
+.mat-sidenav-container {
+  overflow: visible !important;
+}
+
+// The cost of the two overrides above, paid back here. Material positions the drawer and
+// its backdrop absolutely inside the container; normally that container is also the
+// scroll context, so "absolute" and "in view" amount to the same thing. Once the window
+// scrolls instead, the container spans the whole document and the drawer scrolls away
+// with it - opening the menu anywhere but the very top of the page left its header and
+// first items above the viewport entirely (measured: 446px off at a scroll of 446).
+//
+// Anchoring both to the viewport restores what Material's own scrolling used to provide,
+// without giving back window-level scrolling or sticky positioning. The drawer's
+// mat-drawer-inner-container already carries overflow: auto, so a category list taller
+// than the screen keeps scrolling inside the drawer now that its height is the
+// viewport's rather than the document's.
+.mat-sidenav-container > .mat-drawer-backdrop,
+.mat-sidenav-container > .mat-drawer {
+  position: fixed;
+}
+
+.mat-sidenav-container > .mat-drawer {
+  top: 0;
+  bottom: 0;
+  height: auto;
+}
+
+// The :not() guards matter. Without them this !important paint also covered DISABLED
+// buttons, so every disabled primary/accent button in the app - "Place order" on an
+// incomplete checkout, "Create account" on an empty register form - rendered in full
+// brand colour and looked perfectly clickable. Clicking did nothing, and on a form where
+// no field had been touched yet there were no validation messages either, so there was
+// nothing on screen explaining why. Exempting them here rather than hardcoding a grey
+// lets Material's own disabled tokens apply, which stay in step with the theme.
+//
+// Both states are covered because not every Material button is a <button>: the class is
+// what an <a mat-flat-button> gets, which cannot match :disabled.
+.mat-mdc-unelevated-button.mat-primary:not(:disabled):not(.mat-mdc-button-disabled),
+.mat-mdc-raised-button.mat-primary:not(:disabled):not(.mat-mdc-button-disabled),
+.mat-mdc-fab.mat-primary:not(:disabled):not(.mat-mdc-button-disabled),
+.mat-mdc-mini-fab.mat-primary:not(:disabled):not(.mat-mdc-button-disabled) {
+  background-color: var(--app-primary-color) !important;
+  color: #fff !important;
+}
+
+.mat-mdc-unelevated-button.mat-accent:not(:disabled):not(.mat-mdc-button-disabled),
+.mat-mdc-raised-button.mat-accent:not(:disabled):not(.mat-mdc-button-disabled),
+.mat-mdc-fab.mat-accent:not(:disabled):not(.mat-mdc-button-disabled),
+.mat-mdc-mini-fab.mat-accent:not(:disabled):not(.mat-mdc-button-disabled) {
+  background-color: var(--app-accent-color) !important;
+  color: #fff !important;
+}
+
+.mat-mdc-icon-button.mat-primary,
+.mat-mdc-button.mat-primary {
+  color: var(--app-primary-color) !important;
+}
+
+.mat-mdc-chip-option.mdc-evolution-chip--selected {
+  background-color: var(--app-primary-color) !important;
+  --mdc-chip-label-text-color: #fff;
+
+  .mdc-evolution-chip__text-label {
+    color: #fff !important;
+  }
+}
+
+// Mobile bottom-sheet feel for the Add-ons modal (MenuItemDetailsDialogComponent).
+// panelClass lands on .cdk-overlay-pane, which sits outside any component's own view
+// encapsulation boundary, so this override has to live globally rather than in the
+// dialog's own stylesheet. Anchoring the pane itself to the bottom edge (rather than
+// fighting Material's default centered-flex overlay wrapper with plain CSS from
+// inside) is what turns an ordinary centered dialog into a full-width sheet that
+// slides up from the bottom on narrow screens; desktop keeps Material's normal
+// centered placement untouched.
+@media (max-width: 599px) {
+  .addon-dialog-panel {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Arabic / RTL
+// ---------------------------------------------------------------------------
+
+// Only dish, category, sub-category and add-on NAMES are translated (see LocalNamePipe);
+// every other string in this app - button labels, headings, item descriptions - is still
+// English. Under dir="rtl" the browser applies RTL bidi rules to that English text too,
+// which throws trailing punctuation to the wrong end: "Welcome to Otantik!" renders as
+// "!Welcome to Otantik", a description ending in a full stop becomes ".…and herbs", and
+// "1 add-on available" comes out "add-on available 1".
+//
+// plaintext resolves each element's direction from its OWN first strong character instead
+// of inheriting the page's, so an English string reads as English and an Arabic one as
+// Arabic, on the same RTL page - which is exactly the mix this feature creates. Scoped to
+// .lang-ar so the English experience is untouched.
+body.lang-ar {
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  span,
+  a,
+  button,
+  label,
+  li,
+  td,
+  th {
+    unicode-bidi: plaintext;
+  }
+}

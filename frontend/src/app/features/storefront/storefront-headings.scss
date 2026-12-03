@@ -1,0 +1,50 @@
+// The category and sub-category headings for the item view - one class for both.
+//
+// Split out of storefront.component.scss to stay inside Angular's per-stylesheet budget
+// (8kB error) - the main file went 346 bytes over once these landed. Both files are
+// listed in the component's styleUrls, so the cascade is unchanged; the budget is
+// measured per file, not per component.
+
+// Used by BOTH the category h2 and the sub-category h3. The two used to be styled as a
+// hierarchy - big title with an accent bar, then a smaller grey title with a rule
+// running off to the side - and now read as one repeated device.
+//
+// The heading LEVEL still differs, and deliberately: h2 for the category, h3 for the
+// sub-category, so the document outline a screen reader announces stays truthful even
+// though the two look identical. Matching appearance is a visual decision; flattening
+// the outline to match it would be a different, worse one.
+.category-title {
+  position: relative;
+  // Only a modest top margin by default. The category h2 is always the first element in
+  // .menu-content, so there is nothing above it to separate from and a generous margin
+  // here would just push the menu down the screen. Headings that DO follow content get
+  // their air from the sibling rule below.
+  margin: 10px 0 22px;
+  padding-bottom: 12px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: rgba(0, 0, 0, 0.88);
+
+  // The short accent bar. Sits at the inline-start edge, so it tucks under the first
+  // letter in English and under the last one in Arabic without a second RTL rule.
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--app-primary-color, #3f51b5);
+  }
+}
+
+// Spacing comes from POSITION, not from which kind of heading it is - which is what lets
+// one class serve both. A heading that follows a grid of items needs real air above it;
+// the first heading on the page does not. Keying on the preceding sibling means a
+// sub-category heading that ever ends up first (a category whose items are all grouped)
+// is spaced correctly too, with no extra class to remember.
+* + .category-title {
+  margin-top: 34px;
+}

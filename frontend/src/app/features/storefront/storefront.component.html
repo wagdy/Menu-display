@@ -1,0 +1,201 @@
+<div class="storefront">
+  <div class="hero">
+    @if (authService.isAuthenticated()) {
+      <h1>
+        {{ languageService.isArabic() ? 'أهلاً، ' : 'Hello, ' }}{{ authService.currentUser()?.fullName }}!
+      </h1>
+    } @else {
+      <h1>{{ guestWelcome() }}</h1>
+    }
+  </div>
+
+  @if (!loading() && !loadError() && menuView() === 'items') {
+    <div class="menu-sticky-panel">
+      <div class="menu-toolbar">
+        <div class="search-bar">
+          <mat-icon class="search-icon">search</mat-icon>
+          <input
+            type="text"
+            class="search-input"
+            [placeholder]="('searchIn' | uiLabel: languageService.language()) + ' ' + selectedCategoryLabel()"
+            [value]="searchTerm()"
+            (input)="searchTerm.set($any($event.target).value)"
+          />
+        </div>
+
+        <div class="view-toggles">
+          <button
+            type="button"
+            class="view-toggle-btn"
+            [class.active]="viewMode() === 'grid'"
+            [attr.aria-pressed]="viewMode() === 'grid'"
+            aria-label="Grid view"
+            (click)="viewMode.set('grid')"
+          >
+            <mat-icon>grid_view</mat-icon>
+          </button>
+          <button
+            type="button"
+            class="view-toggle-btn"
+            [class.active]="viewMode() === 'list'"
+            [attr.aria-pressed]="viewMode() === 'list'"
+            aria-label="List view"
+            (click)="viewMode.set('list')"
+          >
+            <mat-icon>view_list</mat-icon>
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading-state">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (loadError()) {
+    <p class="error-text">{{ 'menuLoadError' | uiLabel: languageService.language() }}</p>
+  } @else if (menuView() === 'categories') {
+    @if (categoryCards().length === 0) {
+      <p class="empty-state">{{ 'noMenuItems' | uiLabel: languageService.language() }}</p>
+    } @else {
+      <div class="category-grid">
+        @for (card of categoryCards(); track card.name; let i = $index) {
+          <button
+            type="button"
+            class="category-card"
+            [style.--enter-delay.ms]="i * 60"
+            (click)="selectCategory(card.name)"
+          >
+            @if (card.imageUrl) {
+              <div class="menu-card-skeleton" [class.is-hidden]="isCategoryImageLoaded(card.name)"></div>
+              <img
+                [ngSrc]="card.imageUrl"
+                [alt]="card | localName: languageService.language()"
+                [priority]="i === firstImageCardIndex()"
+                fill
+                class="category-card-image"
+                (load)="onCategoryImageLoad(card.name)"
+              />
+            } @else {
+              <div class="category-card-fallback">
+                <mat-icon>{{ iconFor(card.name) }}</mat-icon>
+              </div>
+            }
+            <div class="category-card-overlay"></div>
+            <div class="category-card-content">
+              <span class="category-card-name">{{ card | localName: languageService.language() }}</span>
+              <span class="category-card-count">
+                @if (languageService.isArabic()) {
+                  {{ card.itemCount }} صنف
+                } @else {
+                  {{ card.itemCount }} item{{ card.itemCount === 1 ? '' : 's' }}
+                }
+              </span>
+            </div>
+          </button>
+        }
+      </div>
+    }
+  } @else {
+    <div class="menu-layout">
+      <nav class="category-rail" aria-label="Menu categories">
+        <button type="button" class="category-chip back-chip" (click)="backToCategories()">
+          <mat-icon>arrow_back</mat-icon>
+          <span class="category-chip-label">{{ 'allCategories' | uiLabel: languageService.language() }}</span>
+        </button>
+
+        @for (name of categories(); track name) {
+          <button
+            type="button"
+            class="category-chip"
+            [class.active]="selectedCategory() === name"
+            (click)="selectCategory(name)"
+          >
+            <mat-icon>{{ iconFor(name) }}</mat-icon>
+            <span class="category-chip-label">{{ localizableCategory(name) | localName: languageService.language() }}</span>
+            <span class="category-chip-count">{{ categoryTotalCounts().get(name) }}</span>
+          </button>
+        }
+      </nav>
+
+      <ng-template #itemsGrid let-items>
+        <div class="items-grid" [class.list-view]="viewMode() === 'list'">
+          @for (item of items; track item.id; let i = $index) {
+            <mat-card
+              class="menu-card"
+              [class.is-out-of-stock]="isOutOfStock(item)"
+              [style.--enter-delay.ms]="i * 40"
+              (click)="openDetails(item)"
+            >
+              <div class="menu-card-body">
+                <h3 class="menu-card-title">{{ item | localName: languageService.language() }}</h3>
+
+                @if (item.description) {
+                  <p class="menu-card-description">{{ item.description }}</p>
+                } @else if (item.addOns.length > 0) {
+                  <p class="menu-card-description is-hint">
+                    @if (languageService.isArabic()) {
+                      {{ item.addOns.length }} إضافات متاحة
+                    } @else {
+                      {{ item.addOns.length }} add-on{{ item.addOns.length === 1 ? '' : 's' }} available
+                    }
+                  </p>
+                }
+
+                <p class="menu-card-price" [class.is-note]="!item.price">
+                  {{ item | priceDisplay }}
+                  @if (item.isOffer && item.originalPrice) {
+                    <del class="menu-card-was">L.E {{ item.originalPrice | number: '1.2-2' }}</del>
+                  }
+                </p>
+              </div>
+
+              <div class="menu-card-media">
+                @if (isOutOfStock(item)) {
+                  <span class="menu-card-out-of-stock">{{ 'outOfStock' | uiLabel: languageService.language() }}</span>
+                } @else if (item.isOffer && item.discountPercentage) {
+                  <span class="menu-card-offer-badge">-{{ item.discountPercentage }}%</span>
+                }
+
+                @if (item.imageUrl) {
+                  <div class="menu-card-skeleton" [class.is-hidden]="isItemImageLoaded(item.id)"></div>
+                  <img
+                    [ngSrc]="item.imageUrl"
+                    [alt]="item | localName: languageService.language()"
+                    fill
+                    class="menu-card-image"
+                    (load)="onItemImageLoad(item.id)"
+                  />
+                } @else {
+                  <div class="menu-card-placeholder">
+                    <mat-icon>restaurant</mat-icon>
+                  </div>
+                }
+              </div>
+            </mat-card>
+          }
+        </div>
+      </ng-template>
+
+      <div class="menu-content">
+        @if (selectedSection(); as section) {
+          <h2 class="category-title">{{ localizableCategory(section.category) | localName: languageService.language() }}</h2>
+
+          @if (section.ungroupedItems.length > 0) {
+            <ng-container [ngTemplateOutlet]="itemsGrid" [ngTemplateOutletContext]="{ $implicit: section.ungroupedItems }"></ng-container>
+          }
+
+          @for (sub of section.subSections; track sub.subCategory.id) {
+            <h3 class="category-title">{{ sub.subCategory | localName: languageService.language() }}</h3>
+            <ng-container [ngTemplateOutlet]="itemsGrid" [ngTemplateOutletContext]="{ $implicit: sub.items }"></ng-container>
+          }
+        } @else {
+          <p class="empty-state">
+            {{ (searchTerm().trim() ? 'noItemsMatch' : 'noItemsInCategory') | uiLabel: languageService.language() }}
+          </p>
+        }
+      </div>
+    </div>
+  }
+</div>

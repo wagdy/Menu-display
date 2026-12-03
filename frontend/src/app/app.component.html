@@ -1,0 +1,145 @@
+<mat-sidenav-container class="app-shell">
+  <mat-sidenav
+    #drawer
+    mode="over"
+    class="category-drawer"
+    (openedStart)="categoryDrawerAnimate.set(true)"
+    (closed)="categoryDrawerAnimate.set(false)"
+  >
+    <div class="drawer-header">
+      <button type="button" class="drawer-title" (click)="goHome(drawer)">
+        <mat-icon>restaurant_menu</mat-icon>
+        {{ 'menu' | uiLabel: languageService.language() }}
+      </button>
+      <button mat-icon-button class="drawer-close-btn" (click)="drawer.close()" aria-label="Close menu">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <nav class="category-nav-list" [class.animate-in]="categoryDrawerAnimate()">
+      <button type="button" class="category-nav-item nav-item-loyalty" (click)="openLoyaltySheet(drawer)">
+        <mat-icon class="nav-item-icon">card_membership</mat-icon>
+        <span class="nav-item-label">{{ 'loyaltyCard' | uiLabel: languageService.language() }}</span>
+      </button>
+
+      @if (authService.isAuthenticated()) {
+        <button type="button" class="category-nav-item nav-item-logout" (click)="drawer.close(); authService.logout()">
+          <mat-icon class="nav-item-icon">logout</mat-icon>
+          <span class="nav-item-label">{{ 'signOutSwitch' | uiLabel: languageService.language() }}</span>
+        </button>
+      }
+
+      <div class="drawer-section-label">{{ 'browseByCategory' | uiLabel: languageService.language() }}</div>
+
+      @for (category of categories(); track category.id; let i = $index) {
+        <button
+          type="button"
+          class="category-nav-item"
+          [style.animation-delay.ms]="i * 40"
+          (click)="selectCategory(category.name, drawer)"
+        >
+          <mat-icon class="nav-item-icon">{{ iconFor(category.name) }}</mat-icon>
+          <span class="nav-item-label">{{ category | localName: languageService.language() }}</span>
+        </button>
+      } @empty {
+        <p class="drawer-empty">{{ 'noCategories' | uiLabel: languageService.language() }}</p>
+      }
+    </nav>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar color="primary" class="app-header">
+      <button
+        mat-icon-button
+        class="icon-hover header-hamburger-btn"
+        (click)="drawer.toggle()"
+        [attr.aria-label]="drawer.opened ? 'Close menu' : 'Open menu'"
+        [attr.aria-expanded]="drawer.opened"
+      >
+        <span class="hamburger" [class.open]="drawer.opened">
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+        </span>
+      </button>
+
+      <a routerLink="/" class="brand" (click)="goHome()">
+        @if (settingsService.settings().centerLogoUrl) {
+          <span class="logo-wrapper prominent">
+            <img
+              class="brand-logo"
+              [src]="settingsService.settings().centerLogoUrl"
+              [alt]="settingsService.settings().restaurantName || 'Otantik Menu'"
+            />
+          </span>
+        } @else if (settingsService.settings().logoUrl) {
+          <span class="logo-wrapper">
+            <img
+              class="brand-logo"
+              [src]="settingsService.settings().logoUrl"
+              [alt]="settingsService.settings().restaurantName || 'Otantik Menu'"
+            />
+          </span>
+          @if (settingsService.settings().restaurantName) {
+            <span class="brand-name">{{ settingsService.settings().restaurantName }}</span>
+          }
+        } @else {
+          <mat-icon>restaurant</mat-icon>
+          <span class="brand-name">{{ settingsService.settings().restaurantName || 'Otantik Menu' }}</span>
+        }
+      </a>
+
+      <div class="header-actions">
+        <button
+          mat-icon-button
+          type="button"
+          class="icon-hover header-action-btn"
+          (click)="openLoyaltySheet()"
+          [attr.aria-label]="'loyaltyButton' | uiLabel: languageService.language()"
+        >
+          <mat-icon>card_membership</mat-icon>
+        </button>
+
+        <button
+          mat-icon-button
+          type="button"
+          class="icon-hover header-action-btn lang-toggle-btn"
+          (click)="languageService.toggle()"
+          [attr.aria-label]="languageService.isArabic() ? 'Switch to English' : 'التبديل إلى العربية'"
+        >
+          <span class="lang-toggle-label" [attr.lang]="languageService.isArabic() ? 'en' : 'ar'">
+            {{ languageService.isArabic() ? 'EN' : 'ع' }}
+          </span>
+        </button>
+      </div>
+    </mat-toolbar>
+
+    <div class="page-content has-loyalty-pill">
+      <router-outlet></router-outlet>
+    </div>
+  </mat-sidenav-content>
+</mat-sidenav-container>
+
+@if (!loyaltyOpen()) {
+  <button type="button" class="loyalty-fab-pill" (click)="openLoyaltySheet()">
+    <mat-icon class="loyalty-fab-icon" aria-hidden="true">card_membership</mat-icon>
+    <span class="loyalty-fab-label">{{ 'loyaltyButton' | uiLabel: languageService.language() }}</span>
+    @if (authService.isAuthenticated() && loyaltyService.me(); as me) {
+      <span class="loyalty-fab-points">{{ me.currentPoints }}</span>
+    }
+  </button>
+}
+
+<div class="loyalty-backdrop" [class.visible]="loyaltyOpen()" (click)="closeLoyaltySheet()" aria-hidden="true"></div>
+<div
+  class="loyalty-sheet"
+  [class.open]="loyaltyOpen()"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'loyaltyCard' | uiLabel: languageService.language()"
+  [attr.inert]="loyaltyOpen() ? null : ''"
+>
+  @defer (when loyaltyOpen()) {
+    <app-loyalty-drawer #loyaltyDrawerContent [drawer]="loyaltySheetHandle"></app-loyalty-drawer>
+  }
+</div>
