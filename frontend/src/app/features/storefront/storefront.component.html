@@ -13,7 +13,7 @@
     <div class="menu-sticky-panel">
       <div class="menu-toolbar">
         <div class="search-bar">
-          <mat-icon class="search-icon">search</mat-icon>
+          <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
           <input
             type="text"
             class="search-input"
@@ -21,29 +21,16 @@
             [value]="searchTerm()"
             (input)="searchTerm.set($any($event.target).value)"
           />
-        </div>
-
-        <div class="view-toggles">
-          <button
-            type="button"
-            class="view-toggle-btn"
-            [class.active]="viewMode() === 'grid'"
-            [attr.aria-pressed]="viewMode() === 'grid'"
-            aria-label="Grid view"
-            (click)="viewMode.set('grid')"
-          >
-            <mat-icon>grid_view</mat-icon>
-          </button>
-          <button
-            type="button"
-            class="view-toggle-btn"
-            [class.active]="viewMode() === 'list'"
-            [attr.aria-pressed]="viewMode() === 'list'"
-            aria-label="List view"
-            (click)="viewMode.set('list')"
-          >
-            <mat-icon>view_list</mat-icon>
-          </button>
+          @if (searchTerm()) {
+            <button
+              type="button"
+              class="search-clear-btn"
+              (click)="searchTerm.set('')"
+              [attr.aria-label]="'close' | uiLabel: languageService.language()"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          }
         </div>
       </div>
     </div>
@@ -85,13 +72,7 @@
             <div class="category-card-overlay"></div>
             <div class="category-card-content">
               <span class="category-card-name">{{ card | localName: languageService.language() }}</span>
-              <span class="category-card-count">
-                @if (languageService.isArabic()) {
-                  {{ card.itemCount }} صنف
-                } @else {
-                  {{ card.itemCount }} item{{ card.itemCount === 1 ? '' : 's' }}
-                }
-              </span>
+              <span class="category-card-count">{{ itemCountLabel(card.itemCount) }}</span>
             </div>
           </button>
         }
@@ -119,77 +100,76 @@
         }
       </nav>
 
-      <ng-template #itemsGrid let-items>
-        <div class="items-grid" [class.list-view]="viewMode() === 'list'">
-          @for (item of items; track item.id; let i = $index) {
-            <mat-card
-              class="menu-card"
-              [class.is-out-of-stock]="isOutOfStock(item)"
-              [style.--enter-delay.ms]="i * 40"
-              (click)="openDetails(item)"
-            >
-              <div class="menu-card-body">
-                <h3 class="menu-card-title">{{ item | localName: languageService.language() }}</h3>
-
-                @if (item.description) {
-                  <p class="menu-card-description">{{ item.description }}</p>
-                } @else if (item.addOns.length > 0) {
-                  <p class="menu-card-description is-hint">
-                    @if (languageService.isArabic()) {
-                      {{ item.addOns.length }} إضافات متاحة
-                    } @else {
-                      {{ item.addOns.length }} add-on{{ item.addOns.length === 1 ? '' : 's' }} available
-                    }
-                  </p>
-                }
-
-                <p class="menu-card-price" [class.is-note]="!item.price">
-                  {{ item | priceDisplay }}
-                  @if (item.isOffer && item.originalPrice) {
-                    <del class="menu-card-was">L.E {{ item.originalPrice | number: '1.2-2' }}</del>
-                  }
-                </p>
-              </div>
-
-              <div class="menu-card-media">
-                @if (isOutOfStock(item)) {
-                  <span class="menu-card-out-of-stock">{{ 'outOfStock' | uiLabel: languageService.language() }}</span>
-                } @else if (item.isOffer && item.discountPercentage) {
-                  <span class="menu-card-offer-badge">-{{ item.discountPercentage }}%</span>
-                }
-
-                @if (item.imageUrl) {
-                  <div class="menu-card-skeleton" [class.is-hidden]="isItemImageLoaded(item.id)"></div>
-                  <img
-                    [ngSrc]="item.imageUrl"
-                    [alt]="item | localName: languageService.language()"
-                    fill
-                    class="menu-card-image"
-                    (load)="onItemImageLoad(item.id)"
-                  />
-                } @else {
-                  <div class="menu-card-placeholder">
-                    <mat-icon>restaurant</mat-icon>
-                  </div>
-                }
-              </div>
-            </mat-card>
-          }
-        </div>
-      </ng-template>
-
       <div class="menu-content">
         @if (selectedSection(); as section) {
-          <h2 class="category-title">{{ localizableCategory(section.category) | localName: languageService.language() }}</h2>
-
-          @if (section.ungroupedItems.length > 0) {
-            <ng-container [ngTemplateOutlet]="itemsGrid" [ngTemplateOutletContext]="{ $implicit: section.ungroupedItems }"></ng-container>
+          @if (section.hasNamedSubCategories) {
+            <h2 class="category-title">{{ localizableCategory(section.category) | localName: languageService.language() }}</h2>
           }
 
-          @for (sub of section.subSections; track sub.subCategory.id) {
-            <h3 class="category-title">{{ sub.subCategory | localName: languageService.language() }}</h3>
-            <ng-container [ngTemplateOutlet]="itemsGrid" [ngTemplateOutletContext]="{ $implicit: sub.items }"></ng-container>
-          }
+          <div class="editorial-sections" [class.has-multiple]="section.sections.length > 1">
+            @for (group of section.sections; track group.key; let gi = $index) {
+              <section class="section-card" [style.--enter-delay.ms]="gi * 60">
+                <div class="section-banner" [class.is-fallback]="!hasBannerImage(group)">
+                  @if (hasBannerImage(group)) {
+                    <div class="banner-skeleton" [class.is-hidden]="isBannerImageLoaded(group.key)"></div>
+                    <img
+                      [src]="group.heroImageUrl"
+                      [alt]="group.title | localName: languageService.language()"
+                      loading="lazy"
+                      class="section-banner-image"
+                      (load)="onBannerImageLoad(group.key)"
+                      (error)="onBannerImageError(group.key)"
+                    />
+                    <div class="section-banner-scrim" aria-hidden="true"></div>
+                  }
+
+                  <div class="section-banner-content">
+                    <h3 class="section-banner-title">{{ group.title | localName: languageService.language() }}</h3>
+                    <span class="section-count-pill">{{ itemCountLabel(group.items.length) }}</span>
+                  </div>
+                </div>
+
+                <div class="dish-list" role="list">
+                  @for (item of group.items; track item.id) {
+                    <button
+                      type="button"
+                      role="listitem"
+                      class="dish-row"
+                      [class.is-out-of-stock]="isOutOfStock(item)"
+                      (click)="openDetails(item)"
+                    >
+                      <div class="dish-row-top">
+                        <div class="dish-title-wrap">
+                          <span class="dish-name">{{ item | localName: languageService.language() }}</span>
+                          @if (isOutOfStock(item)) {
+                            <span class="dish-oos-badge">{{ 'outOfStock' | uiLabel: languageService.language() }}</span>
+                          } @else if (item.isOffer && item.discountPercentage) {
+                            <span class="dish-offer-badge menu-card-offer-badge">-{{ item.discountPercentage }}%</span>
+                          }
+                        </div>
+
+                        <span class="dish-leader" aria-hidden="true"></span>
+
+                        <div class="dish-price-group">
+                          <span class="dish-price menu-card-price" [class.is-note]="!item.price">
+                            {{ item | priceDisplay }}
+                            @if (item.isOffer && item.originalPrice) {
+                              <del class="dish-was menu-card-was">L.E {{ item.originalPrice | number: '1.2-2' }}</del>
+                            }
+                          </span>
+                          <mat-icon class="dish-chevron" aria-hidden="true">chevron_right</mat-icon>
+                        </div>
+                      </div>
+
+                      @if (descriptionFor(item); as desc) {
+                        <p class="dish-description">{{ desc }}</p>
+                      }
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+          </div>
         } @else {
           <p class="empty-state">
             {{ (searchTerm().trim() ? 'noItemsMatch' : 'noItemsInCategory') | uiLabel: languageService.language() }}

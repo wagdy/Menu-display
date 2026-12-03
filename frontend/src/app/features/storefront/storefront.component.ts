@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -23,18 +22,20 @@ import { PriceDisplayPipe } from '../../shared/pipes/price-display.pipe';
 import { UiLabelPipe } from '../../shared/pipes/ui-label.pipe';
 import { deriveActiveCategoryNames } from '../../shared/utils/active-categories.util';
 
-export type MenuViewMode = 'list' | 'grid';
 export type MenuDrillView = 'categories' | 'items';
 
-export interface SubCategorySection {
-  subCategory: SubCategory;
+export interface EditorialSection {
+  key: string;
+  title: LocalizableName;
+  heroImageUrl: string | null;
   items: MenuItem[];
+  isSubCategory: boolean;
 }
 
 export interface CategorySection {
   category: string;
-  ungroupedItems: MenuItem[];
-  subSections: SubCategorySection[];
+  sections: EditorialSection[];
+  hasNamedSubCategories: boolean;
   totalCount: number;
 }
 
@@ -45,6 +46,21 @@ export interface CategoryCard {
   itemCount: number;
 }
 
+function cleanUrl(url: string | null | undefined): string | null {
+  const trimmed = url?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function firstValidImage(items: MenuItem[]): string | null {
+  for (const item of items) {
+    const url = cleanUrl(item.imageUrl);
+    if (url) {
+      return url;
+    }
+  }
+  return null;
+}
+
 @Component({
   selector: 'app-storefront',
   standalone: true,
@@ -52,7 +68,6 @@ export interface CategoryCard {
     CommonModule,
     NgOptimizedImage,
     MatDialogModule,
-    MatCardModule,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -99,7 +114,6 @@ export class StorefrontComponent {
   readonly loadError = signal(false);
   readonly menuItems = signal<MenuItem[]>([]);
   readonly searchTerm = signal('');
-  readonly viewMode = signal<MenuViewMode>('grid');
 
   readonly menuView = signal<MenuDrillView>('categories');
   readonly selectedCategory = signal<string | null>(null);
@@ -131,7 +145,7 @@ export class StorefrontComponent {
     return this.categories().map((name) => ({
       name,
       nameAr: byName.get(name)?.nameAr ?? null,
-      imageUrl: byName.get(name)?.imageUrl ?? null,
+      imageUrl: cleanUrl(byName.get(name)?.imageUrl),
       itemCount: counts.get(name) ?? 0
     }));
   });
@@ -140,7 +154,7 @@ export class StorefrontComponent {
 
   readonly menuSections = computed<CategorySection[]>(() => {
     const term = this.searchTerm().trim().toLowerCase();
-    const categoryIdByName = new Map(this.categoryDisplayOrder().map((c) => [c.name, c.id]));
+    const byName = this.categoryByName();
     const subCategoriesByCategoryId = new Map<number, SubCategory[]>();
     for (const sc of this.subCategories()) {
       const bucket = subCategoriesByCategoryId.get(sc.categoryId);
@@ -151,48 +165,98 @@ export class StorefrontComponent {
       }
     }
 
-    const sections: CategorySection[] = [];
+    const result: CategorySection[] = [];
     for (const category of this.categories()) {
-      const matches = this.menuItems().filter(
+      const allCategoryItems = this.menuItems().filter((item) => item.category === category);
+      const matches = allCategoryItems.filter(
         (item) =>
-          item.category === category &&
-          (!term ||
-            item.name.toLowerCase().includes(term) ||
-            (item.nameAr?.toLowerCase().includes(term) ?? false) ||
-            (item.description?.toLowerCase().includes(term) ?? false))
+          !term ||
+          item.name.toLowerCase().includes(term) ||
+          (item.nameAr?.toLowerCase().includes(term) ?? false) ||
+          (item.description?.toLowerCase().includes(term) ?? false) ||
+          (item.descriptionAr?.toLowerCase().includes(term) ?? false)
       );
       if (matches.length === 0) {
         continue;
       }
 
-      const itemsBySubCategoryId = new Map<number, MenuItem[]>();
-      const ungroupedItems: MenuItem[] = [];
-      for (const item of matches) {
-        if (item.subCategoryId == null) {
-          ungroupedItems.push(item);
-          continue;
-        }
-        const bucket = itemsBySubCategoryId.get(item.subCategoryId);
-        if (bucket) {
-          bucket.push(item);
+      const categoryRow = byName.get(category);
+      const categoryImage = cleanUrl(categoryRow?.imageUrl);
+      const categorySubList = (categoryRow != null ? subCategoriesByCategoryId.get(categoryRow.id) ?? [] : [])
+        .slice()
+        .sort((a, b) => a.displayOrder - b.displayOrder);
+      const validSubIds = new Set(categorySubList.map((sc) => sc.id));
+
+      // Keep unfiltered buckets so hero banner selection stays stable during search.
+      const allBySubId = new Map<number, MenuItem[]>();
+      const allUngrouped: MenuItem[] = [];
+      for (const item of allCategoryItems) {
+        if (item.subCategoryId != null && validSubIds.has(item.subCategoryId)) {
+          const bucket = allBySubId.get(item.subCategoryId);
+          if (bucket) {
+            bucket.push(item);
+          } else {
+            allBySubId.set(item.subCategoryId, [item]);
+          }
         } else {
-          itemsBySubCategoryId.set(item.subCategoryId, [item]);
+          allUngrouped.push(item);
         }
       }
 
-      const categoryId = categoryIdByName.get(category);
-      const subSections: SubCategorySection[] = (
-        categoryId != null ? subCategoriesByCategoryId.get(categoryId) ?? [] : []
-      )
-        .slice()
-        .sort((a, b) => a.displayOrder - b.displayOrder)
-        .map((subCategory) => ({ subCategory, items: itemsBySubCategoryId.get(subCategory.id) ?? [] }))
-        .filter((section) => section.items.length > 0);
+      const matchedBySubId = new Map<number, MenuItem[]>();
+      const matchedUngrouped: MenuItem[] = [];
+      for (const item of matches) {
+        if (item.subCategoryId != null && validSubIds.has(item.subCategoryId)) {
+          const bucket = matchedBySubId.get(item.subCategoryId);
+          if (bucket) {
+            bucket.push(item);
+          } else {
+            matchedBySubId.set(item.subCategoryId, [item]);
+          }
+        } else {
+          matchedUngrouped.push(item);
+        }
+      }
 
-      sections.push({ category, ungroupedItems, subSections, totalCount: matches.length });
+      const editorialSections: EditorialSection[] = [];
+
+      if (matchedUngrouped.length > 0) {
+        editorialSections.push({
+          key: `cat-${category}`,
+          title: categoryRow ?? { name: category },
+          heroImageUrl: categoryImage ?? firstValidImage(allUngrouped),
+          items: matchedUngrouped,
+          isSubCategory: false
+        });
+      }
+
+      for (const subCategory of categorySubList) {
+        const subMatches = matchedBySubId.get(subCategory.id) ?? [];
+        if (subMatches.length === 0) {
+          continue;
+        }
+        const subAllItems = allBySubId.get(subCategory.id) ?? subMatches;
+        const heroImageUrl = cleanUrl(subCategory.imageUrl) ?? firstValidImage(subAllItems) ?? categoryImage;
+
+        editorialSections.push({
+          key: `sub-${subCategory.id}`,
+          title: subCategory,
+          heroImageUrl,
+          items: subMatches,
+          isSubCategory: true
+        });
+      }
+
+      const hasNamedSubCategories = editorialSections.some((s) => s.isSubCategory);
+      result.push({
+        category,
+        sections: editorialSections,
+        hasNamedSubCategories,
+        totalCount: matches.length
+      });
     }
 
-    return sections;
+    return result;
   });
 
   readonly selectedSection = computed<CategorySection | null>(() => {
@@ -259,18 +323,18 @@ export class StorefrontComponent {
   private scrollToCategoryTop(): void {
     setTimeout(() => {
       const root = this.elementRef.nativeElement;
-      const sectionTitle = root.querySelector('h2.category-title') as HTMLElement | null;
+      const contentTop = root.querySelector('.menu-content') as HTMLElement | null;
       const stickyPanel = root.querySelector('.menu-sticky-panel') as HTMLElement | null;
-      if (!sectionTitle || !stickyPanel) {
+      if (!contentTop || !stickyPanel) {
         return;
       }
 
       const rail = root.querySelector('.category-rail') as HTMLElement | null;
-      const railStackedAboveContent = window.innerWidth < 1024;
+      const railStackedAboveContent = window.innerWidth < 900;
       const railHeight = railStackedAboveContent ? (rail?.getBoundingClientRect().height ?? 0) : 0;
 
       const stickyOffset = stickyPanel.getBoundingClientRect().height + railHeight;
-      const targetTop = sectionTitle.getBoundingClientRect().top + window.scrollY - stickyOffset;
+      const targetTop = contentTop.getBoundingClientRect().top + window.scrollY - stickyOffset;
 
       window.scrollTo({ top: Math.max(targetTop, 0), behavior: 'smooth' });
     });
@@ -290,14 +354,39 @@ export class StorefrontComponent {
     return !item.isAvailable || (item.variants.length > 0 && item.variants.every((v) => !v.isAvailable));
   }
 
-  private readonly loadedItemImages = signal<ReadonlySet<number>>(new Set());
-
-  isItemImageLoaded(itemId: number): boolean {
-    return this.loadedItemImages().has(itemId);
+  descriptionFor(item: MenuItem): string | null {
+    if (this.languageService.isArabic() && item.descriptionAr?.trim()) {
+      return item.descriptionAr.trim();
+    }
+    return item.description?.trim() || null;
   }
 
-  onItemImageLoad(itemId: number): void {
-    this.loadedItemImages.update((current) => new Set(current).add(itemId));
+  itemCountLabel(count: number): string {
+    if (this.languageService.isArabic()) {
+      if (count === 1) return 'صنف واحد';
+      if (count === 2) return 'صنفان';
+      return count <= 10 ? `${count} أصناف` : `${count} صنف`;
+    }
+    return `${count} item${count === 1 ? '' : 's'}`;
+  }
+
+  private readonly loadedBannerImages = signal<ReadonlySet<string>>(new Set());
+  private readonly failedBannerImages = signal<ReadonlySet<string>>(new Set());
+
+  isBannerImageLoaded(key: string): boolean {
+    return this.loadedBannerImages().has(key);
+  }
+
+  onBannerImageLoad(key: string): void {
+    this.loadedBannerImages.update((current) => new Set(current).add(key));
+  }
+
+  onBannerImageError(key: string): void {
+    this.failedBannerImages.update((current) => new Set(current).add(key));
+  }
+
+  hasBannerImage(section: EditorialSection): boolean {
+    return section.heroImageUrl !== null && !this.failedBannerImages().has(section.key);
   }
 
   private readonly loadedCategoryImages = signal<ReadonlySet<string>>(new Set());

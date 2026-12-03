@@ -5,6 +5,7 @@ export interface MenuItem {
   name: string;
   nameAr?: string | null;
   description?: string | null;
+  descriptionAr?: string | null;
   price: number;
   category: string;
   subCategoryId?: number | null;

@@ -1,7 +1,7 @@
 .storefront {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 20px 16px 64px;
+  padding: 20px 16px 88px;
 }
 
 .hero {
@@ -32,13 +32,11 @@
 .menu-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
   padding-bottom: 12px;
-  flex-wrap: nowrap;
 }
 
 .search-bar {
-  flex: 1 1 240px;
+  flex: 1 1 auto;
   box-sizing: border-box;
   min-width: 0;
   display: flex;
@@ -46,7 +44,7 @@
   gap: 8px;
   border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 999px;
-  padding: 10px 18px;
+  padding: 10px 16px;
   background: #fff;
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 
@@ -58,6 +56,7 @@
 
 .search-icon {
   color: rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
 }
 
 .search-input {
@@ -70,29 +69,24 @@
   background: transparent;
 }
 
-.view-toggles {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.view-toggle-btn {
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  background: #fff;
-  border-radius: 10px;
-  width: 40px;
-  height: 40px;
-  display: flex;
+.search-clear-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.08);
   color: rgba(0, 0, 0, 0.6);
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+  flex-shrink: 0;
 
-  &.active {
-    background: var(--app-primary-color, #3f51b5);
-    border-color: var(--app-primary-color, #3f51b5);
-    color: #fff;
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
   }
 }
 
@@ -100,10 +94,10 @@
   display: block;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .menu-layout {
     display: grid;
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: 230px 1fr;
     gap: 28px;
     align-items: start;
   }
@@ -118,8 +112,8 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding: 10px 2px;
-  margin: 0 0 20px;
-  background: rgba(255, 255, 255, 0.85);
+  margin: 0 0 18px;
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 
@@ -128,7 +122,7 @@
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .category-rail {
     flex-direction: column;
     overflow-x: visible;
@@ -209,7 +203,7 @@
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .category-chip {
     width: 100%;
   }
@@ -238,8 +232,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu-card,
-  .menu-card-image,
   .category-chip {
     animation: none !important;
     transition: none !important;

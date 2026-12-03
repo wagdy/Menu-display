@@ -4,4 +4,5 @@ export interface SubCategory {
   nameAr?: string | null;
   displayOrder: number;
   categoryId: number;
+  imageUrl?: string | null;
 }
