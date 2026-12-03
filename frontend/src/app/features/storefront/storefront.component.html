@@ -72,7 +72,6 @@
             <div class="category-card-overlay"></div>
             <div class="category-card-content">
               <span class="category-card-name">{{ card | localName: languageService.language() }}</span>
-              <span class="category-card-count">{{ itemCountLabel(card.itemCount) }}</span>
             </div>
           </button>
         }
@@ -95,7 +94,6 @@
           >
             <mat-icon>{{ iconFor(name) }}</mat-icon>
             <span class="category-chip-label">{{ localizableCategory(name) | localName: languageService.language() }}</span>
-            <span class="category-chip-count">{{ categoryTotalCounts().get(name) }}</span>
           </button>
         }
       </nav>
@@ -125,7 +123,6 @@
 
                   <div class="section-banner-content">
                     <h3 class="section-banner-title">{{ group.title | localName: languageService.language() }}</h3>
-                    <span class="section-count-pill">{{ itemCountLabel(group.items.length) }}</span>
                   </div>
                 </div>
 

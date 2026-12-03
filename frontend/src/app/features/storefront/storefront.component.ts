@@ -36,14 +36,12 @@ export interface CategorySection {
   category: string;
   sections: EditorialSection[];
   hasNamedSubCategories: boolean;
-  totalCount: number;
 }
 
 export interface CategoryCard {
   name: string;
   nameAr: string | null;
   imageUrl: string | null;
-  itemCount: number;
 }
 
 function cleanUrl(url: string | null | undefined): string | null {
@@ -123,14 +121,6 @@ export class StorefrontComponent {
 
   readonly categories = computed(() => deriveActiveCategoryNames(this.categoryDisplayOrder(), this.menuItems()));
 
-  readonly categoryTotalCounts = computed(() => {
-    const counts = new Map<string, number>();
-    for (const item of this.menuItems()) {
-      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
-    }
-    return counts;
-  });
-
   private readonly categoryByName = computed(
     () => new Map(this.categoryDisplayOrder().map((c) => [c.name, c]))
   );
@@ -141,12 +131,10 @@ export class StorefrontComponent {
 
   readonly categoryCards = computed<CategoryCard[]>(() => {
     const byName = this.categoryByName();
-    const counts = this.categoryTotalCounts();
     return this.categories().map((name) => ({
       name,
       nameAr: byName.get(name)?.nameAr ?? null,
-      imageUrl: cleanUrl(byName.get(name)?.imageUrl),
-      itemCount: counts.get(name) ?? 0
+      imageUrl: cleanUrl(byName.get(name)?.imageUrl)
     }));
   });
 
@@ -251,8 +239,7 @@ export class StorefrontComponent {
       result.push({
         category,
         sections: editorialSections,
-        hasNamedSubCategories,
-        totalCount: matches.length
+        hasNamedSubCategories
       });
     }
 
@@ -359,15 +346,6 @@ export class StorefrontComponent {
       return item.descriptionAr.trim();
     }
     return item.description?.trim() || null;
-  }
-
-  itemCountLabel(count: number): string {
-    if (this.languageService.isArabic()) {
-      if (count === 1) return 'صنف واحد';
-      if (count === 2) return 'صنفان';
-      return count <= 10 ? `${count} أصناف` : `${count} صنف`;
-    }
-    return `${count} item${count === 1 ? '' : 's'}`;
   }
 
   private readonly loadedBannerImages = signal<ReadonlySet<string>>(new Set());
