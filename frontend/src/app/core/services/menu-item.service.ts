@@ -35,7 +35,7 @@ export class MenuItemService {
   }
 
   getAll(filter?: MenuItemFilter): Observable<MenuItem[]> {
-    let params = new HttpParams();
+    let params = new HttpParams().set('channel', 'menu');
     if (filter?.searchQuery) params = params.set('searchQuery', filter.searchQuery);
     if (filter?.categoryId !== undefined) params = params.set('categoryId', filter.categoryId);
     if (filter?.isAvailable !== undefined) params = params.set('isAvailable', filter.isAvailable);

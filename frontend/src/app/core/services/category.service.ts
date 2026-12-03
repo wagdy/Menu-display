@@ -22,7 +22,7 @@ export class CategoryService {
   private allCategoriesFetchedAt = 0;
 
   getAll(): Observable<Category[]> {
-    return this.http.get<Category[]>(this.baseUrl);
+    return this.http.get<Category[]>(this.baseUrl, { params: { channel: 'menu' } });
   }
 
   getAllShared(): Observable<Category[]> {

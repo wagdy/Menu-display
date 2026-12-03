@@ -10,6 +10,6 @@ export class SubCategoryService {
   private readonly baseUrl = `${environment.apiUrl}/subcategories`;
 
   getAll(): Observable<SubCategory[]> {
-    return this.http.get<SubCategory[]>(this.baseUrl);
+    return this.http.get<SubCategory[]>(this.baseUrl, { params: { channel: 'menu' } });
   }
 }
