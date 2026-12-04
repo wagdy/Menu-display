@@ -1,5 +1,6 @@
 import { ApplicationRef, Component, NgZone, ViewChild, inject, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concat, filter, first, interval } from 'rxjs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
@@ -36,7 +37,7 @@ const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
     UiLabelPipe
   ],
   templateUrl: './app.component.html',
-  styleUrls: ['./app.component.scss', './app-loyalty-shell.scss']
+  styleUrls: ['./app.component.scss', './app-drawer.scss', './app-loyalty-shell.scss']
 })
 export class AppComponent {
   protected readonly authService = inject(AuthService);
@@ -45,6 +46,7 @@ export class AppComponent {
   protected readonly loyaltyService = inject(LoyaltyService);
   private readonly categoryService = inject(CategoryService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly swUpdate = inject(SwUpdate);
   private readonly zone = inject(NgZone);
   private readonly appRef = inject(ApplicationRef);
@@ -57,6 +59,9 @@ export class AppComponent {
   readonly displayEntries = this.categoryService.activeDisplayEntries;
   readonly categoryDrawerAnimate = signal(false);
 
+  private readonly activeGroupId = signal<number | null>(null);
+  private readonly activeCategoryName = signal<string | null>(null);
+
   readonly loyaltyOpen = signal(false);
   protected readonly loyaltySheetHandle = { close: () => this.closeLoyaltySheet() };
   @ViewChild('loyaltyDrawerContent') private loyaltyDrawerContentRef?: LoyaltyDrawerComponent;
@@ -65,6 +70,13 @@ export class AppComponent {
 
   constructor() {
     this.categoryService.loadActiveCategoryNames();
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const groupParam = params.get('group');
+      const parsedGroup = groupParam ? Number(groupParam) : null;
+      this.activeGroupId.set(parsedGroup !== null && !Number.isNaN(parsedGroup) ? parsedGroup : null);
+      this.activeCategoryName.set(params.get('category'));
+    });
 
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe((event) => {
       const url = (event as NavigationEnd).urlAfterRedirects;
@@ -125,6 +137,26 @@ export class AppComponent {
         .catch(() => undefined)
         .then(() => document.location.reload());
     }, UPDATE_NOTICE_MS);
+  }
+
+  isEntryActive(entry: DisplayEntry): boolean {
+    const groupId = this.activeGroupId();
+    const catLower = this.activeCategoryName()?.trim().toLowerCase() ?? null;
+
+    if (entry.kind === 'group') {
+      if (groupId !== null && groupId === entry.groupId) {
+        return true;
+      }
+      if (catLower) {
+        return (
+          entry.name.trim().toLowerCase() === catLower ||
+          entry.children.some((c) => c.name.trim().toLowerCase() === catLower)
+        );
+      }
+      return false;
+    }
+
+    return groupId === null && catLower !== null && entry.name.trim().toLowerCase() === catLower;
   }
 
   selectEntry(entry: DisplayEntry, drawer: { close: () => void }): void {

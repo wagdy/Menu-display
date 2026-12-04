@@ -5,6 +5,14 @@ const UI_LABELS = {
   menu: { en: 'Menu', ar: 'المنيو' },
   loyaltyCard: { en: 'Loyalty Card', ar: 'بطاقة الولاء' },
   loyaltyButton: { en: 'بطاقة الولاء · Loyalty Card', ar: 'بطاقة الولاء · Loyalty Card' },
+  drawerLoyaltySubtitle: {
+    en: 'Earn points & enjoy Otantik rewards',
+    ar: 'اجمع نقاطك واستمتع بمكافآت أوتانتيك'
+  },
+  drawerFooterBranch: {
+    en: 'Otantik • Sidi Gaber Mall',
+    ar: 'Otantik • سيدي جابر مول'
+  },
   browseByCategory: { en: 'Browse by category', ar: 'تصفح حسب القسم' },
   noCategories: { en: 'No categories yet.', ar: 'لا توجد أقسام بعد.' },
   allCategories: { en: 'All Categories', ar: 'كل الأقسام' },
