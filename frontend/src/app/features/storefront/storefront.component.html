@@ -145,7 +145,7 @@
     </ng-template>
 
     <div class="menu-layout">
-      <nav class="category-rail" aria-label="Menu categories">
+      <nav #categoryRail class="category-rail" aria-label="Menu categories">
         <button type="button" class="category-chip back-chip" (click)="backToCategories()">
           <mat-icon>arrow_back</mat-icon>
           <span class="category-chip-label">{{ 'allCategories' | uiLabel: languageService.language() }}</span>
@@ -155,6 +155,7 @@
           <button
             type="button"
             class="category-chip"
+            [attr.data-category-id]="entry.key"
             [class.active]="selectedEntry()?.key === entry.key"
             (click)="selectEntry(entry)"
           >
@@ -168,11 +169,12 @@
         @if (selectedGroup(); as activeGroup) {
           <h2 class="category-title">{{ activeGroup | localName: languageService.language() }}</h2>
 
-          <div class="group-filter-bar" role="tablist" [attr.aria-label]="activeGroup | localName: languageService.language()">
+          <div #groupFilterBar class="group-filter-bar" role="tablist" [attr.aria-label]="activeGroup | localName: languageService.language()">
             <button
               type="button"
               role="tab"
               class="group-filter-chip"
+              data-child-category=""
               [class.active]="activeGroupChildName() === null"
               [attr.aria-selected]="activeGroupChildName() === null"
               (click)="selectGroupChild(null)"
@@ -185,6 +187,7 @@
                 type="button"
                 role="tab"
                 class="group-filter-chip"
+                [attr.data-child-category]="child.name"
                 [class.active]="activeGroupChildName() === child.name"
                 [attr.aria-selected]="activeGroupChildName() === child.name"
                 (click)="selectGroupChild(child.name)"

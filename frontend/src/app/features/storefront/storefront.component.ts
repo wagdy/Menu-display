@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -86,9 +86,11 @@ export class StorefrontComponent {
   private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly elementRef = inject(ElementRef<HTMLElement>);
   protected readonly authService = inject(AuthService);
   protected readonly settingsService = inject(SettingsService);
+
+  private readonly categoryRailRef = viewChild<ElementRef<HTMLElement>>('categoryRail');
+  private readonly groupFilterBarRef = viewChild<ElementRef<HTMLElement>>('groupFilterBar');
 
   protected readonly guestWelcome = computed(() => {
     const settings = this.settingsService.settings();
@@ -413,6 +415,36 @@ export class StorefrontComponent {
 
       this.applyCategoriesView();
     });
+
+    effect((onCleanup) => {
+      const rail = this.categoryRailRef()?.nativeElement;
+      const activeEntry = this.selectedEntry();
+      const entriesCount = this.displayEntries().length;
+      const lang = this.languageService.language();
+
+      if (!rail || !activeEntry || entriesCount === 0) {
+        return;
+      }
+      void lang;
+
+      const cancel = this.scheduleScrollPillIntoView(rail, 'data-category-id', activeEntry.key);
+      onCleanup(cancel);
+    });
+
+    effect((onCleanup) => {
+      const filterBar = this.groupFilterBarRef()?.nativeElement;
+      const group = this.selectedGroup();
+      const activeChild = this.activeGroupChildName();
+      const lang = this.languageService.language();
+
+      if (!filterBar || !group) {
+        return;
+      }
+      void lang;
+
+      const cancel = this.scheduleScrollPillIntoView(filterBar, 'data-child-category', activeChild ?? '');
+      onCleanup(cancel);
+    });
   }
 
   selectEntry(entry: DisplayEntry): void {
@@ -546,11 +578,6 @@ export class StorefrontComponent {
           sidenavContent.scrollTop = 0;
         }
       }
-      const root = this.elementRef.nativeElement as HTMLElement;
-      const filterBar = root.querySelector('.group-filter-bar') as HTMLElement | null;
-      if (filterBar) {
-        filterBar.scrollLeft = 0;
-      }
     };
 
     scrollNow();
@@ -559,6 +586,69 @@ export class StorefrontComponent {
     } else {
       setTimeout(scrollNow, 0);
     }
+  }
+
+  private scheduleScrollPillIntoView(
+    container: HTMLElement,
+    attrName: string,
+    targetValue: string
+  ): () => void {
+    let rafId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const scrollNow = () => {
+      if (cancelled) {
+        return;
+      }
+      const pills = container.querySelectorAll<HTMLElement>(`[${attrName}]`);
+      let activeEl: HTMLElement | null = null;
+      for (let i = 0; i < pills.length; i++) {
+        if (pills[i].getAttribute(attrName) === targetValue) {
+          activeEl = pills[i];
+          break;
+        }
+      }
+      if (!activeEl) {
+        return;
+      }
+
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      activeEl.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest'
+      });
+    };
+
+    if (typeof requestAnimationFrame !== 'undefined') {
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        timerId = setTimeout(() => {
+          timerId = null;
+          scrollNow();
+        }, 50);
+      });
+    } else {
+      timerId = setTimeout(() => {
+        timerId = null;
+        scrollNow();
+      }, 50);
+    }
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(rafId);
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
+    };
   }
 
   iconFor(category: string): string {
