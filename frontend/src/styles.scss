@@ -1,6 +1,11 @@
 /* You can add global styles to this file, and also import other style files */
 
 :root {
+  --app-font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+  --mat-sys-plain-font-family: var(--app-font-family);
+  --mat-sys-brand-font-family: var(--app-font-family);
+  --mdc-typography-font-family: var(--app-font-family);
+
   --app-primary-color: #d9383a;
   --app-accent-color: #e6b85c;
   --app-header-color: #faf6f0;
@@ -14,13 +19,16 @@
 html, body {
   min-height: 100dvh;
   background-color: var(--app-body-color, #FAF6F0);
+  font-family: var(--app-font-family);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 html {
   background-color: var(--app-header-color, #FAF6F0);
 }
 body {
   margin: 0;
-  font-family: Roboto, "Helvetica Neue", sans-serif;
+  font-family: var(--app-font-family);
   background-color: var(--app-body-color, #FAF6F0);
   background-image: var(--app-body-image);
   background-size: cover;
@@ -28,6 +36,23 @@ body {
   background-repeat: no-repeat;
   color: rgba(0, 0, 0, 0.87);
   color-scheme: light;
+}
+
+button,
+input,
+select,
+textarea,
+.mat-typography,
+.mat-typography h1,
+.mat-typography h2,
+.mat-typography h3,
+.mat-typography h4,
+.mat-typography p,
+.mat-toolbar,
+.mat-mdc-button-base,
+.mat-mdc-checkbox,
+.mat-mdc-snack-bar-label {
+  font-family: var(--app-font-family) !important;
 }
 
 /*
