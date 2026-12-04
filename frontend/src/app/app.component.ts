@@ -138,9 +138,7 @@ export class AppComponent {
 
   goHome(drawer?: { close: () => void }): void {
     drawer?.close();
-    this.router.navigate(['/']).then(() => {
-      this.router.navigate(['/'], { queryParams: { tab: 'menu' } });
-    });
+    this.router.navigate(['/']);
   }
 
   openLoyaltySheet(drawer?: { close: () => void }): void {

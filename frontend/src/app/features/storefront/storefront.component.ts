@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -85,6 +85,7 @@ export class StorefrontComponent {
   protected readonly languageService = inject(LanguageService);
   private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   protected readonly authService = inject(AuthService);
   protected readonly settingsService = inject(SettingsService);
@@ -241,8 +242,8 @@ export class StorefrontComponent {
     () => new Map(this.menuSections().map((s) => [s.category, s]))
   );
 
-  // Resolves the active DisplayEntry (handling both direct group/category keys and
-  // deep links to a category that belongs to a group).
+  // Resolves the active DisplayEntry (handling group IDs, exact/case-insensitive category
+  // names, direct group names like ?category=drinks, and child categories inside a group).
   readonly selectedEntry = computed<DisplayEntry | null>(() => {
     const key = this.selectedEntryKey();
     if (!key) {
@@ -256,9 +257,25 @@ export class StorefrontComponent {
     }
 
     if (key.startsWith('cat:')) {
-      const catName = key.slice(4);
+      const targetLower = key.slice(4).trim().toLowerCase();
+
+      const catMatch = entries.find(
+        (e) => e.kind === 'category' && e.name.trim().toLowerCase() === targetLower
+      );
+      if (catMatch) {
+        return catMatch;
+      }
+
+      const groupByName = entries.find(
+        (e): e is GroupDisplayEntry => e.kind === 'group' && e.name.trim().toLowerCase() === targetLower
+      );
+      if (groupByName) {
+        return groupByName;
+      }
+
       const ownerGroup = entries.find(
-        (e): e is GroupDisplayEntry => e.kind === 'group' && e.children.some((c) => c.name === catName)
+        (e): e is GroupDisplayEntry =>
+          e.kind === 'group' && e.children.some((c) => c.name.trim().toLowerCase() === targetLower)
       );
       if (ownerGroup) {
         return ownerGroup;
@@ -281,15 +298,20 @@ export class StorefrontComponent {
     }
 
     const explicit = this.selectedGroupChild();
-    if (explicit && group.children.some((c) => c.name === explicit)) {
-      return explicit;
+    if (explicit) {
+      const explicitLower = explicit.trim().toLowerCase();
+      const match = group.children.find((c) => c.name.trim().toLowerCase() === explicitLower);
+      if (match) {
+        return match.name;
+      }
     }
 
     const key = this.selectedEntryKey();
     if (key?.startsWith('cat:')) {
-      const catName = key.slice(4);
-      if (group.children.some((c) => c.name === catName)) {
-        return catName;
+      const targetLower = key.slice(4).trim().toLowerCase();
+      const match = group.children.find((c) => c.name.trim().toLowerCase() === targetLower);
+      if (match) {
+        return match.name;
       }
     }
 
@@ -374,23 +396,22 @@ export class StorefrontComponent {
 
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const groupParam = params.get('group');
+      const categoryParam = params.get('category');
+
       if (groupParam) {
         const groupId = Number(groupParam);
         if (!Number.isNaN(groupId)) {
-          this.selectGroup(groupId);
+          this.applyGroupState(groupId, categoryParam);
           return;
         }
       }
 
-      const category = params.get('category');
-      if (category) {
-        this.selectCategory(category);
+      if (categoryParam) {
+        this.applyCategoryState(categoryParam);
         return;
       }
 
-      if (params.get('tab') === 'menu') {
-        this.backToCategories();
-      }
+      this.applyCategoriesView();
     });
   }
 
@@ -403,62 +424,141 @@ export class StorefrontComponent {
   }
 
   selectGroup(groupId: number, childName: string | null = null): void {
-    this.selectedEntryKey.set(`group:${groupId}`);
-    this.selectedGroupChild.set(childName);
-    this.menuView.set('items');
-    this.searchTerm.set('');
-    this.scrollToCategoryTop();
+    this.applyGroupState(groupId, childName);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { group: groupId, category: childName, tab: null },
+      queryParamsHandling: 'merge'
+    });
   }
 
   selectCategory(category: string): void {
+    const targetLower = category.trim().toLowerCase();
     const ownerGroup = this.displayEntries().find(
-      (e): e is GroupDisplayEntry => e.kind === 'group' && e.children.some((c) => c.name === category)
+      (e): e is GroupDisplayEntry =>
+        e.kind === 'group' && e.children.some((c) => c.name.trim().toLowerCase() === targetLower)
     );
     if (ownerGroup) {
-      this.selectGroup(ownerGroup.groupId, category);
+      const matchedChild = ownerGroup.children.find((c) => c.name.trim().toLowerCase() === targetLower);
+      this.selectGroup(ownerGroup.groupId, matchedChild?.name ?? category);
       return;
     }
 
-    this.selectedEntryKey.set(`cat:${category}`);
-    this.selectedGroupChild.set(null);
-    this.menuView.set('items');
-    this.searchTerm.set('');
-    this.scrollToCategoryTop();
+    this.applyCategoryState(category);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { category, group: null, tab: null },
+      queryParamsHandling: 'merge'
+    });
   }
 
   selectGroupChild(childName: string | null): void {
     const group = this.selectedGroup();
     if (group) {
       this.selectedEntryKey.set(group.key);
+      this.selectedGroupChild.set(childName);
+      // Replace rather than push so pressing Back from a group returns straight to the
+      // main categories list instead of stepping through every child filter tap.
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { group: group.groupId, category: childName, tab: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+      return;
     }
     this.selectedGroupChild.set(childName);
   }
 
-  private scrollToCategoryTop(): void {
-    setTimeout(() => {
-      const root = this.elementRef.nativeElement;
-      const contentTop = root.querySelector('.menu-content') as HTMLElement | null;
-      const stickyPanel = root.querySelector('.menu-sticky-panel') as HTMLElement | null;
-      if (!contentTop || !stickyPanel) {
-        return;
-      }
-
-      const rail = root.querySelector('.category-rail') as HTMLElement | null;
-      const railStackedAboveContent = window.innerWidth < 900;
-      const railHeight = railStackedAboveContent ? (rail?.getBoundingClientRect().height ?? 0) : 0;
-
-      const stickyOffset = stickyPanel.getBoundingClientRect().height + railHeight;
-      const targetTop = contentTop.getBoundingClientRect().top + window.scrollY - stickyOffset;
-
-      window.scrollTo({ top: Math.max(targetTop, 0), behavior: 'smooth' });
+  backToCategories(): void {
+    this.applyCategoriesView();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { category: null, group: null, tab: null },
+      queryParamsHandling: 'merge'
     });
   }
 
-  backToCategories(): void {
+  private applyGroupState(groupId: number, childName: string | null): void {
+    const nextKey = `group:${groupId}`;
+    const changed =
+      this.menuView() !== 'items' ||
+      this.selectedEntryKey() !== nextKey ||
+      this.selectedGroupChild() !== childName;
+
+    this.selectedEntryKey.set(nextKey);
+    this.selectedGroupChild.set(childName);
+    this.menuView.set('items');
+
+    if (changed) {
+      this.searchTerm.set('');
+      this.resetScrollToTop();
+    }
+  }
+
+  private applyCategoryState(category: string): void {
+    const targetLower = category.trim().toLowerCase();
+    const ownerGroup = this.displayEntries().find(
+      (e): e is GroupDisplayEntry =>
+        e.kind === 'group' && e.children.some((c) => c.name.trim().toLowerCase() === targetLower)
+    );
+    if (ownerGroup) {
+      const matchedChild = ownerGroup.children.find((c) => c.name.trim().toLowerCase() === targetLower);
+      this.applyGroupState(ownerGroup.groupId, matchedChild?.name ?? category);
+      return;
+    }
+
+    const nextKey = `cat:${category}`;
+    const changed = this.menuView() !== 'items' || this.selectedEntryKey() !== nextKey;
+
+    this.selectedEntryKey.set(nextKey);
+    this.selectedGroupChild.set(null);
+    this.menuView.set('items');
+
+    if (changed) {
+      this.searchTerm.set('');
+      this.resetScrollToTop();
+    }
+  }
+
+  private applyCategoriesView(): void {
+    const changed = this.menuView() !== 'categories' || this.selectedEntryKey() !== null;
     this.menuView.set('categories');
     this.selectedEntryKey.set(null);
     this.selectedGroupChild.set(null);
     this.searchTerm.set('');
+
+    if (changed) {
+      this.resetScrollToTop();
+    }
+  }
+
+  private resetScrollToTop(): void {
+    const scrollNow = () => {
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
+      if (typeof document !== 'undefined') {
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+        const sidenavContent = document.querySelector<HTMLElement>('.mat-sidenav-content');
+        if (sidenavContent) {
+          sidenavContent.scrollTop = 0;
+        }
+      }
+      const root = this.elementRef.nativeElement as HTMLElement;
+      const filterBar = root.querySelector('.group-filter-bar') as HTMLElement | null;
+      if (filterBar) {
+        filterBar.scrollLeft = 0;
+      }
+    };
+
+    scrollNow();
+    if (typeof requestAnimationFrame !== 'undefined') {
+      requestAnimationFrame(() => setTimeout(scrollNow, 0));
+    } else {
+      setTimeout(scrollNow, 0);
+    }
   }
 
   iconFor(category: string): string {
