@@ -16,6 +16,7 @@ import { LoyaltyRealtimeService } from './core/services/loyalty-realtime.service
 import { LocalNamePipe } from './shared/pipes/local-name.pipe';
 import { UiLabelPipe, uiLabel } from './shared/pipes/ui-label.pipe';
 import { iconForCategory } from './shared/utils/category-icon.util';
+import { DisplayEntry } from './shared/utils/display-entries.util';
 import { LoyaltyDrawerComponent } from './features/storefront/loyalty-drawer/loyalty-drawer.component';
 
 const UPDATE_NOTICE_MS = 2500;
@@ -53,7 +54,7 @@ export class AppComponent {
   // while signed in.
   private readonly loyaltyRealtimeService = inject(LoyaltyRealtimeService);
 
-  readonly categories = this.categoryService.activeCategories;
+  readonly displayEntries = this.categoryService.activeDisplayEntries;
   readonly categoryDrawerAnimate = signal(false);
 
   readonly loyaltyOpen = signal(false);
@@ -126,9 +127,13 @@ export class AppComponent {
     }, UPDATE_NOTICE_MS);
   }
 
-  selectCategory(name: string, drawer: { close: () => void }): void {
+  selectEntry(entry: DisplayEntry, drawer: { close: () => void }): void {
     drawer.close();
-    this.router.navigate(['/'], { queryParams: { category: name } });
+    if (entry.kind === 'group') {
+      this.router.navigate(['/'], { queryParams: { group: entry.groupId } });
+    } else {
+      this.router.navigate(['/'], { queryParams: { category: entry.name } });
+    }
   }
 
   goHome(drawer?: { close: () => void }): void {

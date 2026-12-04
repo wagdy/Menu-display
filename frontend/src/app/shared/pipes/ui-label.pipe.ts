@@ -8,6 +8,7 @@ const UI_LABELS = {
   browseByCategory: { en: 'Browse by category', ar: 'تصفح حسب القسم' },
   noCategories: { en: 'No categories yet.', ar: 'لا توجد أقسام بعد.' },
   allCategories: { en: 'All Categories', ar: 'كل الأقسام' },
+  all: { en: 'All', ar: 'الكل' },
   searchIn: { en: 'Search in', ar: 'ابحث في' },
   noItemsMatch: { en: 'No items match your search.', ar: 'لا توجد أصناف تطابق بحثك.' },
   noItemsInCategory: { en: 'No items in this category yet.', ar: 'لا توجد أصناف في هذا القسم حالياً.' },

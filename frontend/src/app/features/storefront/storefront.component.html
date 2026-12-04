@@ -17,7 +17,7 @@
           <input
             type="text"
             class="search-input"
-            [placeholder]="('searchIn' | uiLabel: languageService.language()) + ' ' + selectedCategoryLabel()"
+            [placeholder]="('searchIn' | uiLabel: languageService.language()) + ' ' + activeSearchTargetLabel()"
             [value]="searchTerm()"
             (input)="searchTerm.set($any($event.target).value)"
           />
@@ -43,41 +43,107 @@
   } @else if (loadError()) {
     <p class="error-text">{{ 'menuLoadError' | uiLabel: languageService.language() }}</p>
   } @else if (menuView() === 'categories') {
-    @if (categoryCards().length === 0) {
+    @if (displayEntries().length === 0) {
       <p class="empty-state">{{ 'noMenuItems' | uiLabel: languageService.language() }}</p>
     } @else {
       <div class="category-grid">
-        @for (card of categoryCards(); track card.name; let i = $index) {
+        @for (entry of displayEntries(); track entry.key; let i = $index) {
           <button
             type="button"
             class="category-card"
             [style.--enter-delay.ms]="i * 60"
-            (click)="selectCategory(card.name)"
+            (click)="selectEntry(entry)"
           >
-            @if (card.imageUrl) {
-              <div class="menu-card-skeleton" [class.is-hidden]="isCategoryImageLoaded(card.name)"></div>
+            @if (entry.imageUrl) {
+              <div class="menu-card-skeleton" [class.is-hidden]="isCategoryImageLoaded(entry.key)"></div>
               <img
-                [ngSrc]="card.imageUrl"
-                [alt]="card | localName: languageService.language()"
+                [ngSrc]="entry.imageUrl"
+                [alt]="entry | localName: languageService.language()"
                 [priority]="i === firstImageCardIndex()"
                 fill
                 class="category-card-image"
-                (load)="onCategoryImageLoad(card.name)"
+                (load)="onCategoryImageLoad(entry.key)"
               />
             } @else {
               <div class="category-card-fallback">
-                <mat-icon>{{ iconFor(card.name) }}</mat-icon>
+                <mat-icon>{{ iconFor(entry.name) }}</mat-icon>
               </div>
             }
             <div class="category-card-overlay"></div>
             <div class="category-card-content">
-              <span class="category-card-name">{{ card | localName: languageService.language() }}</span>
+              <span class="category-card-name">{{ entry | localName: languageService.language() }}</span>
             </div>
           </button>
         }
       </div>
     }
   } @else {
+    <ng-template #editorialSectionCards let-sections>
+      <div class="editorial-sections" [class.has-multiple]="sections.length > 1">
+        @for (group of sections; track group.key; let gi = $index) {
+          <section class="section-card" [style.--enter-delay.ms]="gi * 60">
+            <div class="section-banner" [class.is-fallback]="!hasBannerImage(group)">
+              @if (hasBannerImage(group)) {
+                <div class="banner-skeleton" [class.is-hidden]="isBannerImageLoaded(group.key)"></div>
+                <img
+                  [src]="group.heroImageUrl"
+                  [alt]="group.title | localName: languageService.language()"
+                  loading="lazy"
+                  class="section-banner-image"
+                  (load)="onBannerImageLoad(group.key)"
+                  (error)="onBannerImageError(group.key)"
+                />
+                <div class="section-banner-scrim" aria-hidden="true"></div>
+              }
+
+              <div class="section-banner-content">
+                <h3 class="section-banner-title">{{ group.title | localName: languageService.language() }}</h3>
+              </div>
+            </div>
+
+            <div class="dish-list" role="list">
+              @for (item of group.items; track item.id) {
+                <button
+                  type="button"
+                  role="listitem"
+                  class="dish-row"
+                  [class.is-out-of-stock]="isOutOfStock(item)"
+                  (click)="openDetails(item)"
+                >
+                  <div class="dish-row-top">
+                    <div class="dish-title-wrap">
+                      <span class="dish-name">{{ item | localName: languageService.language() }}</span>
+                      @if (isOutOfStock(item)) {
+                        <span class="dish-oos-badge">{{ 'outOfStock' | uiLabel: languageService.language() }}</span>
+                      } @else if (item.isOffer && item.discountPercentage) {
+                        <span class="dish-offer-badge menu-card-offer-badge">-{{ item.discountPercentage }}%</span>
+                      }
+                    </div>
+
+                    <span class="dish-leader" aria-hidden="true"></span>
+
+                    <div class="dish-price-group">
+                      <span class="dish-price menu-card-price" [class.is-note]="!item.price">
+                        {{ item | priceDisplay }}
+                        @if (item.isOffer && item.originalPrice) {
+                          <del class="dish-was menu-card-was">L.E {{ item.originalPrice | number: '1.2-2' }}</del>
+                        }
+                      </span>
+                      <mat-icon class="dish-chevron" aria-hidden="true">chevron_right</mat-icon>
+                    </div>
+                  </div>
+
+                  @if (descriptionFor(item); as desc) {
+                    <p class="dish-description">{{ desc }}</p>
+                  }
+                </button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    </ng-template>
+
     <div class="menu-layout">
       <nav class="category-rail" aria-label="Menu categories">
         <button type="button" class="category-chip back-chip" (click)="backToCategories()">
@@ -85,92 +151,90 @@
           <span class="category-chip-label">{{ 'allCategories' | uiLabel: languageService.language() }}</span>
         </button>
 
-        @for (name of categories(); track name) {
+        @for (entry of displayEntries(); track entry.key) {
           <button
             type="button"
             class="category-chip"
-            [class.active]="selectedCategory() === name"
-            (click)="selectCategory(name)"
+            [class.active]="selectedEntry()?.key === entry.key"
+            (click)="selectEntry(entry)"
           >
-            <mat-icon>{{ iconFor(name) }}</mat-icon>
-            <span class="category-chip-label">{{ localizableCategory(name) | localName: languageService.language() }}</span>
+            <mat-icon>{{ iconFor(entry.name) }}</mat-icon>
+            <span class="category-chip-label">{{ entry | localName: languageService.language() }}</span>
           </button>
         }
       </nav>
 
       <div class="menu-content">
-        @if (selectedSection(); as section) {
-          @if (section.hasNamedSubCategories) {
-            <h2 class="category-title">{{ localizableCategory(section.category) | localName: languageService.language() }}</h2>
-          }
+        @if (selectedGroup(); as activeGroup) {
+          <h2 class="category-title">{{ activeGroup | localName: languageService.language() }}</h2>
 
-          <div class="editorial-sections" [class.has-multiple]="section.sections.length > 1">
-            @for (group of section.sections; track group.key; let gi = $index) {
-              <section class="section-card" [style.--enter-delay.ms]="gi * 60">
-                <div class="section-banner" [class.is-fallback]="!hasBannerImage(group)">
-                  @if (hasBannerImage(group)) {
-                    <div class="banner-skeleton" [class.is-hidden]="isBannerImageLoaded(group.key)"></div>
-                    <img
-                      [src]="group.heroImageUrl"
-                      [alt]="group.title | localName: languageService.language()"
-                      loading="lazy"
-                      class="section-banner-image"
-                      (load)="onBannerImageLoad(group.key)"
-                      (error)="onBannerImageError(group.key)"
-                    />
-                    <div class="section-banner-scrim" aria-hidden="true"></div>
-                  }
+          <div class="group-filter-bar" role="tablist" [attr.aria-label]="activeGroup | localName: languageService.language()">
+            <button
+              type="button"
+              role="tab"
+              class="group-filter-chip"
+              [class.active]="activeGroupChildName() === null"
+              [attr.aria-selected]="activeGroupChildName() === null"
+              (click)="selectGroupChild(null)"
+            >
+              {{ 'all' | uiLabel: languageService.language() }}
+            </button>
 
-                  <div class="section-banner-content">
-                    <h3 class="section-banner-title">{{ group.title | localName: languageService.language() }}</h3>
-                  </div>
-                </div>
-
-                <div class="dish-list" role="list">
-                  @for (item of group.items; track item.id) {
-                    <button
-                      type="button"
-                      role="listitem"
-                      class="dish-row"
-                      [class.is-out-of-stock]="isOutOfStock(item)"
-                      (click)="openDetails(item)"
-                    >
-                      <div class="dish-row-top">
-                        <div class="dish-title-wrap">
-                          <span class="dish-name">{{ item | localName: languageService.language() }}</span>
-                          @if (isOutOfStock(item)) {
-                            <span class="dish-oos-badge">{{ 'outOfStock' | uiLabel: languageService.language() }}</span>
-                          } @else if (item.isOffer && item.discountPercentage) {
-                            <span class="dish-offer-badge menu-card-offer-badge">-{{ item.discountPercentage }}%</span>
-                          }
-                        </div>
-
-                        <span class="dish-leader" aria-hidden="true"></span>
-
-                        <div class="dish-price-group">
-                          <span class="dish-price menu-card-price" [class.is-note]="!item.price">
-                            {{ item | priceDisplay }}
-                            @if (item.isOffer && item.originalPrice) {
-                              <del class="dish-was menu-card-was">L.E {{ item.originalPrice | number: '1.2-2' }}</del>
-                            }
-                          </span>
-                          <mat-icon class="dish-chevron" aria-hidden="true">chevron_right</mat-icon>
-                        </div>
-                      </div>
-
-                      @if (descriptionFor(item); as desc) {
-                        <p class="dish-description">{{ desc }}</p>
-                      }
-                    </button>
-                  }
-                </div>
-              </section>
+            @for (child of activeGroup.children; track child.id) {
+              <button
+                type="button"
+                role="tab"
+                class="group-filter-chip"
+                [class.active]="activeGroupChildName() === child.name"
+                [attr.aria-selected]="activeGroupChildName() === child.name"
+                (click)="selectGroupChild(child.name)"
+              >
+                {{ child | localName: languageService.language() }}
+              </button>
             }
           </div>
+
+          @if (groupChildSections().length === 0) {
+            <p class="empty-state">
+              {{ (searchTerm().trim() ? 'noItemsMatch' : 'noItemsInCategory') | uiLabel: languageService.language() }}
+            </p>
+          } @else if (groupUsesFlatCards()) {
+            <ng-container
+              [ngTemplateOutlet]="editorialSectionCards"
+              [ngTemplateOutletContext]="{ $implicit: flatGroupEditorialSections() }"
+            ></ng-container>
+          } @else {
+            <div class="group-child-blocks">
+              @for (childSection of groupChildSections(); track childSection.category) {
+                <div class="group-child-block">
+                  @if (childSection.hasNamedSubCategories) {
+                    <h3 class="group-child-heading">
+                      {{ localizableCategory(childSection.category) | localName: languageService.language() }}
+                    </h3>
+                  }
+                  <ng-container
+                    [ngTemplateOutlet]="editorialSectionCards"
+                    [ngTemplateOutletContext]="{ $implicit: childSection.sections }"
+                  ></ng-container>
+                </div>
+              }
+            </div>
+          }
         } @else {
-          <p class="empty-state">
-            {{ (searchTerm().trim() ? 'noItemsMatch' : 'noItemsInCategory') | uiLabel: languageService.language() }}
-          </p>
+          @if (selectedSection(); as section) {
+            @if (section.hasNamedSubCategories) {
+              <h2 class="category-title">{{ localizableCategory(section.category) | localName: languageService.language() }}</h2>
+            }
+
+            <ng-container
+              [ngTemplateOutlet]="editorialSectionCards"
+              [ngTemplateOutletContext]="{ $implicit: section.sections }"
+            ></ng-container>
+          } @else {
+            <p class="empty-state">
+              {{ (searchTerm().trim() ? 'noItemsMatch' : 'noItemsInCategory') | uiLabel: languageService.language() }}
+            </p>
+          }
         }
       </div>
     </div>

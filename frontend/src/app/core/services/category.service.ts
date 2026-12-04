@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { Category } from '../models/category.model';
 import { MenuItemService } from './menu-item.service';
 import { deriveActiveCategoryNames } from '../../shared/utils/active-categories.util';
+import { DisplayEntry, deriveDisplayEntries } from '../../shared/utils/display-entries.util';
 
 const CATEGORIES_TTL_MS = 60_000;
 
@@ -16,6 +17,10 @@ export class CategoryService {
 
   private readonly _activeCategories = signal<Category[]>([]);
   readonly activeCategories = this._activeCategories.asReadonly();
+
+  private readonly _activeDisplayEntries = signal<DisplayEntry[]>([]);
+  readonly activeDisplayEntries = this._activeDisplayEntries.asReadonly();
+
   private activeCategoryNamesRequested = false;
 
   private allCategories$: Observable<Category[]> | null = null;
@@ -56,6 +61,7 @@ export class CategoryService {
         const ordered = [...categories].sort((a, b) => a.displayOrder - b.displayOrder);
         const activeNames = new Set(deriveActiveCategoryNames(ordered, menuItems));
         this._activeCategories.set(ordered.filter((c) => activeNames.has(c.name)));
+        this._activeDisplayEntries.set(deriveDisplayEntries(ordered, menuItems));
       },
       error: () => {
         this.activeCategoryNamesRequested = false;

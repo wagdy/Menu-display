@@ -21,6 +21,7 @@ import { LocalNamePipe, LocalizableName } from '../../shared/pipes/local-name.pi
 import { PriceDisplayPipe } from '../../shared/pipes/price-display.pipe';
 import { UiLabelPipe } from '../../shared/pipes/ui-label.pipe';
 import { deriveActiveCategoryNames } from '../../shared/utils/active-categories.util';
+import { DisplayEntry, GroupDisplayEntry, deriveDisplayEntries } from '../../shared/utils/display-entries.util';
 
 export type MenuDrillView = 'categories' | 'items';
 
@@ -36,12 +37,6 @@ export interface CategorySection {
   category: string;
   sections: EditorialSection[];
   hasNamedSubCategories: boolean;
-}
-
-export interface CategoryCard {
-  name: string;
-  nameAr: string | null;
-  imageUrl: string | null;
 }
 
 function cleanUrl(url: string | null | undefined): string | null {
@@ -114,12 +109,18 @@ export class StorefrontComponent {
   readonly searchTerm = signal('');
 
   readonly menuView = signal<MenuDrillView>('categories');
-  readonly selectedCategory = signal<string | null>(null);
+  readonly selectedEntryKey = signal<string | null>(null);
+  // Null means "All / الكل" inside the active Group; otherwise filters to one child category.
+  readonly selectedGroupChild = signal<string | null>(null);
 
   private readonly categoryDisplayOrder = signal<Category[]>([]);
   private readonly subCategories = signal<SubCategory[]>([]);
 
   readonly categories = computed(() => deriveActiveCategoryNames(this.categoryDisplayOrder(), this.menuItems()));
+
+  readonly displayEntries = computed<DisplayEntry[]>(() =>
+    deriveDisplayEntries(this.categoryDisplayOrder(), this.menuItems())
+  );
 
   private readonly categoryByName = computed(
     () => new Map(this.categoryDisplayOrder().map((c) => [c.name, c]))
@@ -129,16 +130,7 @@ export class StorefrontComponent {
     return this.categoryByName().get(name) ?? { name };
   }
 
-  readonly categoryCards = computed<CategoryCard[]>(() => {
-    const byName = this.categoryByName();
-    return this.categories().map((name) => ({
-      name,
-      nameAr: byName.get(name)?.nameAr ?? null,
-      imageUrl: cleanUrl(byName.get(name)?.imageUrl)
-    }));
-  });
-
-  readonly firstImageCardIndex = computed(() => this.categoryCards().findIndex((c) => c.imageUrl != null));
+  readonly firstImageCardIndex = computed(() => this.displayEntries().findIndex((e) => e.imageUrl != null));
 
   readonly menuSections = computed<CategorySection[]>(() => {
     const term = this.searchTerm().trim().toLowerCase();
@@ -175,7 +167,6 @@ export class StorefrontComponent {
         .sort((a, b) => a.displayOrder - b.displayOrder);
       const validSubIds = new Set(categorySubList.map((sc) => sc.id));
 
-      // Keep unfiltered buckets so hero banner selection stays stable during search.
       const allBySubId = new Map<number, MenuItem[]>();
       const allUngrouped: MenuItem[] = [];
       for (const item of allCategoryItems) {
@@ -246,24 +237,117 @@ export class StorefrontComponent {
     return result;
   });
 
-  readonly selectedSection = computed<CategorySection | null>(() => {
-    const category = this.selectedCategory();
-    if (!category) {
+  private readonly menuSectionByCategory = computed(
+    () => new Map(this.menuSections().map((s) => [s.category, s]))
+  );
+
+  // Resolves the active DisplayEntry (handling both direct group/category keys and
+  // deep links to a category that belongs to a group).
+  readonly selectedEntry = computed<DisplayEntry | null>(() => {
+    const key = this.selectedEntryKey();
+    if (!key) {
       return null;
     }
-    return this.menuSections().find((s) => s.category === category) ?? null;
+
+    const entries = this.displayEntries();
+    const direct = entries.find((e) => e.key === key);
+    if (direct) {
+      return direct;
+    }
+
+    if (key.startsWith('cat:')) {
+      const catName = key.slice(4);
+      const ownerGroup = entries.find(
+        (e): e is GroupDisplayEntry => e.kind === 'group' && e.children.some((c) => c.name === catName)
+      );
+      if (ownerGroup) {
+        return ownerGroup;
+      }
+    }
+
+    return null;
   });
 
-  readonly selectedCategoryLabel = computed(() => {
-    const category = this.selectedCategory();
-    if (!category) {
+  readonly selectedGroup = computed<GroupDisplayEntry | null>(() => {
+    const entry = this.selectedEntry();
+    return entry?.kind === 'group' ? entry : null;
+  });
+
+  // Active child filter inside a Group (honoring both explicit chip clicks and ?category= deep links).
+  readonly activeGroupChildName = computed<string | null>(() => {
+    const group = this.selectedGroup();
+    if (!group) {
+      return null;
+    }
+
+    const explicit = this.selectedGroupChild();
+    if (explicit && group.children.some((c) => c.name === explicit)) {
+      return explicit;
+    }
+
+    const key = this.selectedEntryKey();
+    if (key?.startsWith('cat:')) {
+      const catName = key.slice(4);
+      if (group.children.some((c) => c.name === catName)) {
+        return catName;
+      }
+    }
+
+    return null;
+  });
+
+  // Standalone category section when viewing an ungrouped category.
+  readonly selectedSection = computed<CategorySection | null>(() => {
+    const entry = this.selectedEntry();
+    if (!entry || entry.kind !== 'category') {
+      return null;
+    }
+    return this.menuSectionByCategory().get(entry.name) ?? null;
+  });
+
+  // Visible child CategorySections inside the active Group (all children or the selected child).
+  readonly groupChildSections = computed<CategorySection[]>(() => {
+    const group = this.selectedGroup();
+    if (!group) {
+      return [];
+    }
+
+    const activeChild = this.activeGroupChildName();
+    const byCategory = this.menuSectionByCategory();
+    const targets = activeChild ? group.children.filter((c) => c.name === activeChild) : group.children;
+
+    return targets
+      .map((child) => byCategory.get(child.name))
+      .filter((sec): sec is CategorySection => sec !== undefined);
+  });
+
+  // True when every visible child inside the group is a single flat card (no sub-categories),
+  // allowing all child cards to share one responsive 2-column editorial grid on desktop.
+  readonly groupUsesFlatCards = computed(
+    () => this.groupChildSections().every((sec) => !sec.hasNamedSubCategories)
+  );
+
+  readonly flatGroupEditorialSections = computed<EditorialSection[]>(() =>
+    this.groupChildSections().flatMap((sec) => sec.sections)
+  );
+
+  readonly activeSearchTargetLabel = computed(() => {
+    const isArabic = this.languageService.isArabic();
+    const group = this.selectedGroup();
+    if (group) {
+      const childName = this.activeGroupChildName();
+      if (childName) {
+        const child = group.children.find((c) => c.name === childName);
+        return isArabic && child?.nameAr?.trim() ? child.nameAr.trim() : childName;
+      }
+      return isArabic && group.nameAr?.trim() ? group.nameAr.trim() : group.name;
+    }
+
+    const entry = this.selectedEntry();
+    if (!entry) {
       return '';
     }
-    const row = this.categoryByName().get(category);
-    if (this.languageService.isArabic() && row?.nameAr?.trim()) {
-      return row.nameAr.trim();
-    }
-    return category;
+    return isArabic && entry.nameAr?.trim() ? entry.nameAr.trim() : entry.name;
   });
 
   constructor() {
@@ -289,9 +373,19 @@ export class StorefrontComponent {
     });
 
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const groupParam = params.get('group');
+      if (groupParam) {
+        const groupId = Number(groupParam);
+        if (!Number.isNaN(groupId)) {
+          this.selectGroup(groupId);
+          return;
+        }
+      }
+
       const category = params.get('category');
       if (category) {
         this.selectCategory(category);
+        return;
       }
 
       if (params.get('tab') === 'menu') {
@@ -300,11 +394,44 @@ export class StorefrontComponent {
     });
   }
 
-  selectCategory(category: string): void {
-    this.selectedCategory.set(category);
+  selectEntry(entry: DisplayEntry): void {
+    if (entry.kind === 'group') {
+      this.selectGroup(entry.groupId);
+    } else {
+      this.selectCategory(entry.name);
+    }
+  }
+
+  selectGroup(groupId: number, childName: string | null = null): void {
+    this.selectedEntryKey.set(`group:${groupId}`);
+    this.selectedGroupChild.set(childName);
     this.menuView.set('items');
     this.searchTerm.set('');
     this.scrollToCategoryTop();
+  }
+
+  selectCategory(category: string): void {
+    const ownerGroup = this.displayEntries().find(
+      (e): e is GroupDisplayEntry => e.kind === 'group' && e.children.some((c) => c.name === category)
+    );
+    if (ownerGroup) {
+      this.selectGroup(ownerGroup.groupId, category);
+      return;
+    }
+
+    this.selectedEntryKey.set(`cat:${category}`);
+    this.selectedGroupChild.set(null);
+    this.menuView.set('items');
+    this.searchTerm.set('');
+    this.scrollToCategoryTop();
+  }
+
+  selectGroupChild(childName: string | null): void {
+    const group = this.selectedGroup();
+    if (group) {
+      this.selectedEntryKey.set(group.key);
+    }
+    this.selectedGroupChild.set(childName);
   }
 
   private scrollToCategoryTop(): void {
@@ -329,7 +456,8 @@ export class StorefrontComponent {
 
   backToCategories(): void {
     this.menuView.set('categories');
-    this.selectedCategory.set(null);
+    this.selectedEntryKey.set(null);
+    this.selectedGroupChild.set(null);
     this.searchTerm.set('');
   }
 
@@ -369,12 +497,12 @@ export class StorefrontComponent {
 
   private readonly loadedCategoryImages = signal<ReadonlySet<string>>(new Set());
 
-  isCategoryImageLoaded(name: string): boolean {
-    return this.loadedCategoryImages().has(name);
+  isCategoryImageLoaded(key: string): boolean {
+    return this.loadedCategoryImages().has(key);
   }
 
-  onCategoryImageLoad(name: string): void {
-    this.loadedCategoryImages.update((current) => new Set(current).add(name));
+  onCategoryImageLoad(key: string): void {
+    this.loadedCategoryImages.update((current) => new Set(current).add(key));
   }
 
   openDetails(item: MenuItem): void {

@@ -5,4 +5,9 @@ export interface Category {
   nameAr?: string | null;
   displayOrder: number;
   imageUrl: string | null;
+  categoryGroupId?: number | null;
+  categoryGroupName?: string | null;
+  categoryGroupNameAr?: string | null;
+  categoryGroupImageUrl?: string | null;
+  categoryGroupDisplayOrder?: number | null;
 }
