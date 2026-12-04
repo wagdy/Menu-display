@@ -13,12 +13,15 @@ export class LoyaltyService {
 
   private readonly _me = signal<LoyaltyMe | null>(null);
   readonly me = this._me.asReadonly();
+  private lastToken: string | null = null;
 
   constructor() {
     effect(() => {
-      if (!this.authService.token()) {
+      const token = this.authService.token();
+      if (!token || token !== this.lastToken) {
         this._me.set(null);
       }
+      this.lastToken = token;
     });
   }
 

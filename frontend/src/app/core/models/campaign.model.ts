@@ -6,6 +6,10 @@ export interface CustomerCampaignProgress {
   targetPunches: number;
   currentPunches: number;
   rewardsEarned: number;
+  // Optional backend fields if the API separates earned vs redeemed/available rewards.
+  rewardsRedeemed?: number | null;
+  availableRewards?: number | null;
+  redeemableRewards?: number | null;
   endDate: string | null;
 }
 

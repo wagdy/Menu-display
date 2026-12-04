@@ -15,6 +15,9 @@ import { tierStyleClass } from '../../../shared/utils/tier-style.util';
 import { TiltDirective } from '../../../shared/directives/tilt.directive';
 import { UiLabelPipe } from '../../../shared/pipes/ui-label.pipe';
 
+const RING_RADIUS = 25;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
 @Component({
   selector: 'app-loyalty-rewards',
   standalone: true,
@@ -37,6 +40,8 @@ export class LoyaltyRewardsComponent {
   private readonly tierService = inject(TierService);
   protected readonly authService = inject(AuthService);
   protected readonly languageService = inject(LanguageService);
+
+  readonly ringCircumference = RING_CIRCUMFERENCE;
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -118,8 +123,8 @@ export class LoyaltyRewardsComponent {
 
   readonly sortedCampaigns = computed(() => {
     return [...this.campaigns()].sort((a, b) => {
-      const aReady = a.rewardsEarned > 0 ? 1 : 0;
-      const bReady = b.rewardsEarned > 0 ? 1 : 0;
+      const aReady = this.availableRewardsFor(a) > 0 ? 1 : 0;
+      const bReady = this.availableRewardsFor(b) > 0 ? 1 : 0;
       if (aReady !== bReady) {
         return bReady - aReady;
       }
@@ -128,24 +133,78 @@ export class LoyaltyRewardsComponent {
     });
   });
 
-  private progressRatio(campaign: CustomerCampaignProgress): number {
-    return campaign.targetPunches > 0 ? campaign.currentPunches / campaign.targetPunches : 0;
+  /**
+   * Resolves the customer's genuinely available/redeemable reward count for a punch card.
+   * Prefers explicit available/redeemable fields if provided by the API, otherwise subtracts
+   * any redeemed count from `rewardsEarned`. Never falls back to `targetPunches` or `currentPunches`.
+   */
+  availableRewardsFor(campaign: CustomerCampaignProgress): number {
+    if (typeof campaign.availableRewards === 'number') {
+      return Math.max(0, Math.floor(campaign.availableRewards));
+    }
+    if (typeof campaign.redeemableRewards === 'number') {
+      return Math.max(0, Math.floor(campaign.redeemableRewards));
+    }
+    const earned = typeof campaign.rewardsEarned === 'number' ? Math.max(0, Math.floor(campaign.rewardsEarned)) : 0;
+    const redeemed =
+      typeof campaign.rewardsRedeemed === 'number' ? Math.max(0, Math.floor(campaign.rewardsRedeemed)) : 0;
+    return Math.max(0, earned - redeemed);
   }
 
-  progressPercent(campaign: CustomerCampaignProgress): number {
-    return Math.min(100, Math.round(this.progressRatio(campaign) * 100));
+  clampedPunches(campaign: CustomerCampaignProgress): number {
+    const target = Math.max(0, campaign.targetPunches ?? 0);
+    const current = Math.max(0, campaign.currentPunches ?? 0);
+    return target > 0 ? Math.min(current, target) : current;
+  }
+
+  remainingPunches(campaign: CustomerCampaignProgress): number {
+    const target = Math.max(0, campaign.targetPunches ?? 0);
+    return Math.max(0, target - this.clampedPunches(campaign));
+  }
+
+  private progressRatio(campaign: CustomerCampaignProgress): number {
+    const target = campaign.targetPunches ?? 0;
+    if (target <= 0) {
+      return 0;
+    }
+    return Math.min(1, Math.max(0, this.clampedPunches(campaign) / target));
+  }
+
+  ringDashOffset(campaign: CustomerCampaignProgress): number {
+    return RING_CIRCUMFERENCE * (1 - this.progressRatio(campaign));
   }
 
   isReadyToRedeem(campaign: CustomerCampaignProgress): boolean {
-    return campaign.rewardsEarned > 0;
+    return this.availableRewardsFor(campaign) > 0;
   }
 
   isAlmostThere(campaign: CustomerCampaignProgress): boolean {
-    return !this.isReadyToRedeem(campaign) && campaign.targetPunches - campaign.currentPunches === 1;
+    return !this.isReadyToRedeem(campaign) && this.remainingPunches(campaign) === 1;
   }
 
   stampsFor(campaign: CustomerCampaignProgress): boolean[] {
-    return Array.from({ length: campaign.targetPunches }, (_, i) => i < campaign.currentPunches);
+    const target = Math.max(0, campaign.targetPunches ?? 0);
+    const filled = this.clampedPunches(campaign);
+    return Array.from({ length: target }, (_, i) => i < filled);
+  }
+
+  remainingHintText(campaign: CustomerCampaignProgress): string {
+    const remaining = this.remainingPunches(campaign);
+    if (this.languageService.isArabic()) {
+      if (remaining === 1) {
+        return 'متبقي ختم واحد للحصول على مكافأتك المجانية!';
+      }
+      if (remaining === 2) {
+        return 'متبقي ختمان للحصول على مكافأتك المجانية';
+      }
+      return remaining <= 10
+        ? `متبقي ${remaining} أختام للحصول على مكافأتك المجانية`
+        : `متبقي ${remaining} ختم للحصول على مكافأتك المجانية`;
+    }
+
+    return remaining === 1
+      ? '1 more stamp to unlock your free reward!'
+      : `${remaining} more stamps to unlock your free reward`;
   }
 
   addToAppleWallet(): void {

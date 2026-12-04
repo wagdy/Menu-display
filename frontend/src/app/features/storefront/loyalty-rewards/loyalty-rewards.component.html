@@ -127,11 +127,23 @@
                 <div
                   class="progress-ring-wrap"
                   role="img"
-                  [attr.aria-label]="campaign.currentPunches + ' of ' + campaign.targetPunches + ' punches'"
+                  [attr.aria-label]="clampedPunches(campaign) + ' of ' + campaign.targetPunches + ' stamps'"
                 >
-                  <div class="progress-ring" [style.--pct]="progressPercent(campaign)"></div>
-                  <div class="progress-ring-label">
-                    {{ campaign.currentPunches }}<span>/{{ campaign.targetPunches }}</span>
+                  <svg class="progress-ring-svg" viewBox="0 0 60 60" aria-hidden="true">
+                    <circle class="progress-ring-track" cx="30" cy="30" r="25"></circle>
+                    <circle
+                      class="progress-ring-fill"
+                      cx="30"
+                      cy="30"
+                      r="25"
+                      [attr.stroke-dasharray]="ringCircumference"
+                      [attr.stroke-dashoffset]="ringDashOffset(campaign)"
+                    ></circle>
+                  </svg>
+                  <div class="progress-ring-label" dir="ltr">
+                    <span class="progress-current">{{ clampedPunches(campaign) }}</span>
+                    <span class="progress-sep">/</span>
+                    <span class="progress-target">{{ campaign.targetPunches }}</span>
                   </div>
                 </div>
               </div>
@@ -146,15 +158,17 @@
                 }
               </div>
 
-              @if (campaign.rewardsEarned > 0) {
+              @if (availableRewardsFor(campaign) > 0) {
                 <div class="reward-banner">
                   <mat-icon>redeem</mat-icon>
                   @if (languageService.isArabic()) {
-                    لديك {{ campaign.rewardsEarned }} مكافأة مجانية — اعرضها للكابتن أو الكاشير!
+                    لديك {{ availableRewardsFor(campaign) }} مكافأة مجانية — اعرضها للكابتن أو الكاشير!
                   } @else {
-                    {{ campaign.rewardsEarned }} free reward{{ campaign.rewardsEarned === 1 ? '' : 's' }} earned — show this to our staff!
+                    {{ availableRewardsFor(campaign) }} free reward{{ availableRewardsFor(campaign) === 1 ? '' : 's' }} earned — show this to our staff!
                   }
                 </div>
+              } @else if (remainingPunches(campaign) > 0) {
+                <p class="remaining-hint">{{ remainingHintText(campaign) }}</p>
               }
 
               @if (campaign.endDate) {

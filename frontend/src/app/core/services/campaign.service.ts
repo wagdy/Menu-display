@@ -13,12 +13,15 @@ export class CampaignService {
 
   private readonly _myProgress = signal<CustomerCampaignProgress[]>([]);
   readonly myProgress = this._myProgress.asReadonly();
+  private lastToken: string | null = null;
 
   constructor() {
     effect(() => {
-      if (!this.authService.token()) {
+      const token = this.authService.token();
+      if (!token || token !== this.lastToken) {
         this._myProgress.set([]);
       }
+      this.lastToken = token;
     });
   }
 

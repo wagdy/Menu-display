@@ -1,9 +1,3 @@
-@property --pct {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0;
-}
-
 $tier-gold-start: #f3cf6b;
 $tier-gold-end: #7a5a12;
 
@@ -23,7 +17,7 @@ $tier-gold-end: #7a5a12;
   box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.12);
 
   &.almost {
-    border-color: color-mix(in srgb, var(--app-primary-color, #3f51b5) 45%, transparent);
+    border-color: color-mix(in srgb, var(--app-primary-color, #d9383a) 45%, transparent);
   }
 
   &.ready {
@@ -45,9 +39,8 @@ $tier-gold-end: #7a5a12;
   gap: 4px;
   padding: 5px 12px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  text-transform: uppercase;
   white-space: nowrap;
   color: #fff;
 
@@ -58,7 +51,7 @@ $tier-gold-end: #7a5a12;
   }
 
   &.almost {
-    background: linear-gradient(90deg, var(--app-primary-color, #3f51b5), var(--app-accent-color, #ff4081));
+    background: linear-gradient(90deg, var(--app-primary-color, #d9383a), var(--app-accent-color, #e6b85c));
   }
 
   &.ready {
@@ -99,35 +92,50 @@ $tier-gold-end: #7a5a12;
   justify-content: center;
 }
 
-.progress-ring {
+.progress-ring-svg {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  --pct: 0;
-  background: conic-gradient(
-    var(--app-primary-color, #3f51b5) calc(var(--pct) * 1%),
-    rgba(0, 0, 0, 0.08) 0
-  );
-  transition: --pct 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 7px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 7px));
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.progress-ring-track {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.08);
+  stroke-width: 6;
+}
+
+.progress-ring-fill {
+  fill: none;
+  stroke: var(--app-primary-color, #d9383a);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 
   .punch-card.ready & {
-    background: conic-gradient(#d4af37 calc(var(--pct) * 1%), rgba(212, 175, 55, 0.15) 0);
+    stroke: #d4af37;
   }
 }
 
 .progress-ring-label {
   position: relative;
-  font-size: 0.85rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-size: 0.86rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: rgba(0, 0, 0, 0.8);
+  line-height: 1;
+  color: rgba(0, 0, 0, 0.84);
+}
 
-  span {
-    font-weight: 500;
-    color: rgba(0, 0, 0, 0.45);
-  }
+.progress-sep,
+.progress-target {
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.45);
 }
 
 .punch-stamps {
@@ -177,6 +185,13 @@ $tier-gold-end: #7a5a12;
     width: 20px;
     height: 20px;
   }
+}
+
+.remaining-hint {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(58, 42, 28, 0.68);
 }
 
 .punch-card-valid {
