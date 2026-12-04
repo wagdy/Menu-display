@@ -3,8 +3,8 @@
   "short_name": "Otantik Menu",
   "description": "Otantik digital table menu and loyalty card.",
   "display": "standalone",
-  "theme_color": "#3f51b5",
-  "background_color": "#ffffff",
+  "theme_color": "#FAF6F0",
+  "background_color": "#FAF6F0",
   "scope": "./",
   "start_url": "./",
   "icons": [

@@ -91,13 +91,13 @@
 
       <div class="header-actions">
         <button
-          mat-icon-button
           type="button"
-          class="icon-hover header-action-btn"
+          class="header-loyalty-badge"
           (click)="openLoyaltySheet()"
           [attr.aria-label]="'loyaltyButton' | uiLabel: languageService.language()"
         >
-          <mat-icon>card_membership</mat-icon>
+          <mat-icon class="loyalty-badge-icon" aria-hidden="true">card_giftcard</mat-icon>
+          <span class="loyalty-pulse-dot" aria-hidden="true"></span>
         </button>
 
         <button
@@ -122,8 +122,9 @@
 
 @if (!loyaltyOpen()) {
   <button type="button" class="loyalty-fab-pill" (click)="openLoyaltySheet()">
-    <mat-icon class="loyalty-fab-icon" aria-hidden="true">card_membership</mat-icon>
+    <mat-icon class="loyalty-fab-icon" aria-hidden="true">card_giftcard</mat-icon>
     <span class="loyalty-fab-label">{{ 'loyaltyButton' | uiLabel: languageService.language() }}</span>
+    <mat-icon class="loyalty-fab-sparkle" aria-hidden="true">auto_awesome</mat-icon>
     @if (authService.isAuthenticated() && loyaltyService.me(); as me) {
       <span class="loyalty-fab-points">{{ me.currentPoints }}</span>
     }

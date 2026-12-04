@@ -19,11 +19,11 @@ const FAVICON_MIME_TYPES_BY_EXTENSION: Record<string, string> = {
 const DEFAULT_SETTINGS: RestaurantSettings = {
   restaurantName: 'Otantik Menu',
   logoUrl: null,
-  primaryColor: '#3f51b5',
-  accentColor: '#ff4081',
-  headerColor: '#3f51b5',
-  bodyColor: '#fafafa',
-  iconColor: '#ffffff',
+  primaryColor: '#d9383a',
+  accentColor: '#e6b85c',
+  headerColor: '#FAF6F0',
+  bodyColor: '#FAF6F0',
+  iconColor: '#c84b3e',
   backgroundImageUrl: null,
   centerLogoUrl: null,
   faviconUrl: null,
@@ -63,7 +63,18 @@ export class SettingsService {
     );
 
     this.titleService.setTitle(DEFAULT_TAB_TITLE);
+    this.updateThemeColor(settings.headerColor || '#FAF6F0');
     this.updateFavicon(settings.faviconUrl ?? null);
+  }
+
+  private updateThemeColor(color: string): void {
+    let themeMeta = this.document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!themeMeta) {
+      themeMeta = this.document.createElement('meta');
+      themeMeta.name = 'theme-color';
+      this.document.head.appendChild(themeMeta);
+    }
+    themeMeta.content = color;
   }
 
   private updateFavicon(faviconUrl: string | null): void {
